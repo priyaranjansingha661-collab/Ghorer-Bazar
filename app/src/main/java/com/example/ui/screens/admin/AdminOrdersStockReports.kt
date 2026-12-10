@@ -1012,6 +1012,7 @@ private fun ReportBarRow(label: String, count: Int, total: Int, barColor: Color)
 fun AdminSettingsScreen(
   settings: StoreSettingsEntity,
   adminEmail: String,
+  hasPassword: Boolean,
   onImportQrImage: suspend (android.net.Uri) -> Result<String>,
   onSavePaymentSettings: (upiId: String, upiPayeeName: String, qrCodeImagePath: String) -> Unit,
   onSaveSettings: (StoreSettingsEntity) -> Unit,
@@ -1269,20 +1270,31 @@ fun AdminSettingsScreen(
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
       Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("অ্যাডমিন পাসওয়ার্ড পরিবর্তন", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        OutlinedTextField(
-          value = currentPass,
-          onValueChange = {
-            currentPass = it
-            passError = null
-          },
-          label = { Text("বর্তমান পাসওয়ার্ড") },
-          leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-          visualTransformation = PasswordVisualTransformation(),
-          singleLine = true,
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.fillMaxWidth(),
+        Text(
+          text = if (hasPassword) "অ্যাডমিন পাসওয়ার্ড পরিবর্তন" else "ব্যাকআপ পাসওয়ার্ড সেট করুন",
+          style = MaterialTheme.typography.titleMedium,
+          fontWeight = FontWeight.Bold,
         )
+        Text(
+          text = "প্রাইভেট অ্যাডমিন রুট: ghorerbazar://private-admin (শুধুমাত্র অনুমোদিত মালিকের জন্য)",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (hasPassword) {
+          OutlinedTextField(
+            value = currentPass,
+            onValueChange = {
+              currentPass = it
+              passError = null
+            },
+            label = { Text("বর্তমান পাসওয়ার্ড") },
+            leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
         OutlinedTextField(
           value = newPass,
           onValueChange = {
@@ -1301,8 +1313,10 @@ fun AdminSettingsScreen(
         }
         OutlinedButton(
           onClick = {
-            if (currentPass.isBlank() || newPass.length < 6) {
-              passError = "বর্তমান পাসওয়ার্ড ও কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন"
+            if ((hasPassword && currentPass.isBlank()) || newPass.length < 6) {
+              passError =
+                if (hasPassword) "বর্তমান পাসওয়ার্ড ও কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন"
+                else "কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন"
             } else {
               onChangePassword(currentPass, newPass) {
                 currentPass = ""
@@ -1313,7 +1327,7 @@ fun AdminSettingsScreen(
           shape = RoundedCornerShape(12.dp),
           modifier = Modifier.fillMaxWidth(),
         ) {
-          Text("পাসওয়ার্ড আপডেট করুন")
+          Text(if (hasPassword) "পাসওয়ার্ড আপডেট করুন" else "পাসওয়ার্ড সংরক্ষণ করুন")
         }
       }
     }

@@ -201,6 +201,20 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun loginAdminWithGoogle(name: String, email: String, onSuccess: () -> Unit) {
+    viewModelScope.launch {
+      _isBusy.value = true
+      repo
+        .loginAdminWithGoogle(name, email)
+        .onSuccess {
+          _uiMessage.value = "মালিক অ্যাকাউন্ট যাচাই সম্পন্ন! অ্যাডমিন ড্যাশবোর্ডে স্বাগতম"
+          onSuccess()
+        }
+        .onFailure { _uiMessage.value = it.message ?: "অ্যাডমিন লগইন ব্যর্থ হয়েছে" }
+      _isBusy.value = false
+    }
+  }
+
   fun changeAdminPassword(
     currentPassword: String,
     newPassword: String,
@@ -211,7 +225,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
       repo
         .changeAdminPassword(currentPassword, newPassword)
         .onSuccess {
-          _uiMessage.value = "পাসওয়ার্ড সফলভাবে পরিবর্তন করা হয়েছে"
+          _uiMessage.value = "পাসওয়ার্ড সফলভাবে সংরক্ষণ করা হয়েছে"
           onSuccess()
         }
         .onFailure { _uiMessage.value = it.message ?: "পাসওয়ার্ড পরিবর্তন করা যায়নি" }
@@ -234,8 +248,15 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       _isBusy.value = true
       repo
-        .loginCustomerWithGoogle(name, email)
-        .onSuccess { _uiMessage.value = "Google অ্যাকাউন্টে লগইন সম্পন্ন!" }
+        .loginWithGoogle(name, email)
+        .onSuccess { role ->
+          _uiMessage.value =
+            if (role == UserRole.ADMIN) {
+              "মালিক অ্যাকাউন্ট যাচাই সম্পন্ন! অ্যাডমিন ড্যাশবোর্ডে স্বাগতম"
+            } else {
+              "Google অ্যাকাউন্টে লগইন সম্পন্ন!"
+            }
+        }
         .onFailure { _uiMessage.value = it.message ?: "লগইন ব্যর্থ হয়েছে" }
       _isBusy.value = false
     }

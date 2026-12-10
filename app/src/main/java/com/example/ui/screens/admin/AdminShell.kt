@@ -354,6 +354,7 @@ fun AdminShell(viewModel: StoreViewModel) {
                   AdminSettingsScreen(
                     settings = settings,
                     adminEmail = admin?.email ?: "",
+                    hasPassword = !admin?.passwordHash.isNullOrBlank(),
                     onImportQrImage = { uri -> viewModel.importQrImage(uri) },
                     onSavePaymentSettings = { upiId, payeeName, qrPath ->
                       viewModel.savePaymentSettings(upiId, payeeName, qrPath)

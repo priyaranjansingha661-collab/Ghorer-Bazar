@@ -9,6 +9,7 @@ import com.example.data.local.PaymentMethod
 import com.example.data.local.PaymentStatus
 import com.example.data.repository.StoreRepository
 import com.example.data.security.SessionPreferences
+import com.example.data.security.UserRole
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -31,6 +32,8 @@ class ExampleRobolectricTest {
   private lateinit var db: AppDatabase
   private lateinit var sessionPrefs: SessionPreferences
   private lateinit var repo: StoreRepository
+
+  private val ownerEmail = StoreRepository.AUTHORIZED_OWNER_EMAIL
 
   @Before
   fun setup() {
@@ -62,10 +65,130 @@ class ExampleRobolectricTest {
   }
 
   @Test
+  fun `only authorized owner Google account gets admin access and other Google accounts remain customers`() =
+    runTest {
+      // 1. Unauthorized account cannot register as initial owner admin
+      val nonOwnerSetup = repo.setupOwnerAdmin("Other User", "other@gmail.com", "secret123")
+      assertTrue(nonOwnerSetup.isFailure)
+      assertTrue(nonOwnerSetup.exceptionOrNull() is SecurityException)
+
+      // 2. Unauthorized Google account cannot use private admin Google login
+      val nonOwnerAdminGoogle = repo.loginAdminWithGoogle("Other User", "other@gmail.com")
+      assertTrue(nonOwnerAdminGoogle.isFailure)
+      assertTrue(nonOwnerAdminGoogle.exceptionOrNull() is SecurityException)
+
+      // 3. Regular Google account signing in via standard Google button gets CUSTOMER only
+      val otherGoogleLogin = repo.loginWithGoogle("রাহুল", "rahul@gmail.com")
+      assertTrue(otherGoogleLogin.isSuccess)
+      assertEquals(UserRole.CUSTOMER, otherGoogleLogin.getOrThrow())
+      assertEquals(UserRole.CUSTOMER, repo.sessionFlow.first().role)
+
+      // 4. Customer is strictly denied all admin actions and escalation
+      assertTrue(
+        repo.saveProduct(null, "চাল", "চাল ও ডাল", "কেজি", 50.0, 60.0, 5, 2, "", "").exceptionOrNull()
+          is SecurityException
+      )
+      assertTrue(repo.loginAdminWithGoogle("Owner", ownerEmail).exceptionOrNull() is SecurityException)
+      assertTrue(repo.loginWithGoogle("Owner", ownerEmail).exceptionOrNull() is SecurityException)
+
+      // 5. After logout, authorized owner Google account logs in seamlessly as ADMIN
+      repo.logout()
+      val ownerGoogleLogin = repo.loginWithGoogle("Priyaranjan", "  PRIYARANJANSINGHA661@GMAIL.COM ")
+      assertTrue(ownerGoogleLogin.isSuccess)
+      assertEquals(UserRole.ADMIN, ownerGoogleLogin.getOrThrow())
+      assertEquals(UserRole.ADMIN, repo.sessionFlow.first().role)
+      assertEquals(ownerEmail, repo.sessionFlow.first().userId)
+      assertEquals(true, repo.hasAdminAccount.first())
+
+      // 6. Owner can set an optional backup password from Admin Settings and later log in with it
+      assertTrue(repo.changeAdminPassword("", "ownerPass123").isSuccess)
+      repo.logout()
+      assertTrue(repo.loginAdmin(ownerEmail, "ownerPass123").isSuccess)
+      assertEquals(UserRole.ADMIN, repo.sessionFlow.first().role)
+    }
+
+  @Test
+  fun `admin full product, photo, price, stock, and order management works and persists`() =
+    runTest {
+      // Owner signs in via authorized Google account on private gate
+      assertTrue(repo.loginAdminWithGoogle("Priyaranjan", ownerEmail).isSuccess)
+
+      // Add product with image path, purchase price, selling price, stock
+      assertTrue(
+        repo.saveProduct(
+          existingId = null,
+          name = "বাসমতী চাল",
+          category = "চাল ও ডাল",
+          unit = "কেজি",
+          purchasePrice = 80.0,
+          sellingPrice = 110.0,
+          stock = 15,
+          lowStockThreshold = 4,
+          description = "প্রিমিয়াম বাসমতী চাল",
+          imagePath = "/tmp/basmati_v1.jpg",
+        ).isSuccess
+      )
+      val created = repo.allProducts.first().single()
+      assertEquals(110.0, created.sellingPrice, 0.01)
+      assertEquals(15, created.stock)
+
+      // Edit product: update photo, prices, stock
+      assertTrue(
+        repo.saveProduct(
+          existingId = created.id,
+          name = "বাসমতী চাল (স্পেশাল)",
+          category = "চাল ও ডাল",
+          unit = "কেজি",
+          purchasePrice = 85.0,
+          sellingPrice = 120.0,
+          stock = 20,
+          lowStockThreshold = 4,
+          description = "আপডেটেড চাল",
+          imagePath = "/tmp/basmati_v2.jpg",
+        ).isSuccess
+      )
+      val updated = repo.allProducts.first().single()
+      assertEquals("বাসমতী চাল (স্পেশাল)", updated.name)
+      assertEquals(120.0, updated.sellingPrice, 0.01)
+      assertEquals("/tmp/basmati_v2.jpg", updated.imagePath)
+
+      // Direct stock update
+      assertTrue(repo.updateStock(updated.id, 12).isSuccess)
+      assertEquals(12, repo.allProducts.first().single().stock)
+
+      // Customer places an order
+      repo.logout()
+      assertTrue(repo.loginWithGoogle("অমিত", "amit@gmail.com").isSuccess)
+      assertTrue(repo.addToCart(updated, 2).isSuccess)
+      val orderRes = repo.placeOrder("অমিত", "9876543210", "কলকাতা ৭০০০২৯", PaymentMethod.COD, "")
+      assertTrue(orderRes.isSuccess)
+      assertEquals(10, repo.allProducts.first().single().stock)
+
+      // Owner accepts -> processes -> ships -> delivers & marks COD Paid
+      repo.logout()
+      assertTrue(repo.loginWithGoogle("Priyaranjan", ownerEmail).isSuccess)
+      val orderId = repo.allOrders.first().single().order.id
+      assertTrue(repo.updateOrderStatus(orderId, OrderStatus.ACCEPTED).isSuccess)
+      assertTrue(repo.updateOrderStatus(orderId, OrderStatus.PROCESSING).isSuccess)
+      assertTrue(repo.updateOrderStatus(orderId, OrderStatus.SHIPPED).isSuccess)
+      assertTrue(repo.updateOrderStatus(orderId, OrderStatus.DELIVERED).isSuccess)
+      assertTrue(repo.updateOrderPaymentStatus(orderId, PaymentStatus.PAID).isSuccess)
+
+      val deliveredOrder = repo.allOrders.first().single().order
+      assertEquals(OrderStatus.DELIVERED.code, deliveredOrder.status)
+      assertEquals(PaymentStatus.PAID.code, deliveredOrder.paymentStatus)
+      assertEquals(70.0, deliveredOrder.totalProfit, 0.01) // (120 - 85) * 2 = 70
+
+      // Delete product
+      assertTrue(repo.deleteProduct(updated).isSuccess)
+      assertEquals(0, repo.allProducts.first().size)
+    }
+
+  @Test
   fun `admin product creation, customer order stock deduction, and cancel restoration work atomically`() =
     runTest {
-      // 1. Setup owner admin
-      val adminSetup = repo.setupOwnerAdmin("Store Owner", "owner@ghorerbazar.in", "secret123")
+      // 1. Setup owner admin with authorized owner email
+      val adminSetup = repo.setupOwnerAdmin("Store Owner", ownerEmail, "secret123")
       assertTrue(adminSetup.isSuccess)
 
       // 2. Admin adds product (stock = 10)
@@ -97,7 +220,7 @@ class ExampleRobolectricTest {
       assertTrue(forbiddenProd.isFailure)
       assertTrue(forbiddenProd.exceptionOrNull() is SecurityException)
 
-      val forbiddenAdminLogin = repo.loginAdmin("owner@ghorerbazar.in", "secret123")
+      val forbiddenAdminLogin = repo.loginAdmin(ownerEmail, "secret123")
       assertTrue(forbiddenAdminLogin.isFailure)
       assertTrue(forbiddenAdminLogin.exceptionOrNull() is SecurityException)
 
@@ -131,7 +254,7 @@ class ExampleRobolectricTest {
 
   @Test
   fun `UPI and QR Code payments never auto-mark Paid and require Admin verification`() = runTest {
-    assertTrue(repo.setupOwnerAdmin("Owner", "owner@ghorerbazar.in", "secret123").isSuccess)
+    assertTrue(repo.setupOwnerAdmin("Owner", ownerEmail, "secret123").isSuccess)
     assertTrue(
       repo.savePaymentSettings(
         upiId = "ghorerbazar@okicici",
@@ -170,7 +293,7 @@ class ExampleRobolectricTest {
 
     // Admin logs in to accept order and verify QR payment
     repo.logout()
-    assertTrue(repo.loginAdmin("owner@ghorerbazar.in", "secret123").isSuccess)
+    assertTrue(repo.loginAdmin(ownerEmail, "secret123").isSuccess)
     assertTrue(repo.updateOrderStatus(savedQr.id, OrderStatus.ACCEPTED).isSuccess)
     assertTrue(repo.updateOrderPaymentStatus(savedQr.id, PaymentStatus.PAID).isSuccess)
 

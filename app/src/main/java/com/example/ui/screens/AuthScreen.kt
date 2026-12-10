@@ -376,7 +376,7 @@ private fun CustomerAuthCard(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Text(
-            text = "ক্রেতা হিসেবে কেনাকাটা শুরু করতে আপনার নাম ও Gmail ঠিকানা দিন।",
+            text = "শুরু করতে আপনার নাম ও Gmail ঠিকানা দিন।",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -438,6 +438,7 @@ fun PrivateAdminGateScreen(
   onClearMessage: () -> Unit,
   onSetupOwnerAdmin: (name: String, email: String, password: String) -> Unit,
   onLoginAdmin: (email: String, password: String) -> Unit,
+  onLoginAdminWithGoogle: (name: String, email: String) -> Unit,
   onBackToCustomerApp: () -> Unit,
 ) {
   val snackbarHostState = remember { SnackbarHostState() }
@@ -521,6 +522,7 @@ fun PrivateAdminGateScreen(
             isBusy = isBusy,
             onSetupOwnerAdmin = onSetupOwnerAdmin,
             onLoginAdmin = onLoginAdmin,
+            onLoginAdminWithGoogle = onLoginAdminWithGoogle,
           )
         }
       }
@@ -534,12 +536,14 @@ private fun PrivateOwnerAuthCard(
   isBusy: Boolean,
   onSetupOwnerAdmin: (name: String, email: String, password: String) -> Unit,
   onLoginAdmin: (email: String, password: String) -> Unit,
+  onLoginAdminWithGoogle: (name: String, email: String) -> Unit,
 ) {
   var ownerName by rememberSaveable { mutableStateOf("") }
   var email by rememberSaveable { mutableStateOf("") }
   var password by rememberSaveable { mutableStateOf("") }
   var confirmPassword by rememberSaveable { mutableStateOf("") }
   var showPassword by rememberSaveable { mutableStateOf(false) }
+  var showOwnerGoogleDialog by rememberSaveable { mutableStateOf(false) }
   var validationError by rememberSaveable { mutableStateOf<String?>(null) }
 
   Card(
@@ -693,6 +697,89 @@ private fun PrivateOwnerAuthCard(
           )
         }
       }
+
+      Spacer(modifier = Modifier.height(14.dp))
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(modifier = Modifier.weight(1f))
+        Text(
+          text = "  অথবা  ",
+          style = MaterialTheme.typography.labelMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider(modifier = Modifier.weight(1f))
+      }
+      Spacer(modifier = Modifier.height(14.dp))
+
+      OutlinedButton(
+        onClick = { showOwnerGoogleDialog = true },
+        enabled = !isBusy,
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
+        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("admin_google_button"),
+      ) {
+        Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text("অনুমোদিত Google অ্যাকাউন্ট দিয়ে প্রবেশ", fontWeight = FontWeight.SemiBold)
+      }
     }
+  }
+
+  if (showOwnerGoogleDialog) {
+    var googleName by rememberSaveable { mutableStateOf("") }
+    var googleEmail by rememberSaveable { mutableStateOf("") }
+    var emailError by rememberSaveable { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+      onDismissRequest = { showOwnerGoogleDialog = false },
+      title = { Text("মালিকের Google যাচাই", fontWeight = FontWeight.Bold) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(
+            text = "অ্যাডমিন ড্যাশবোর্ডে প্রবেশের জন্য শুধুমাত্র অনুমোদিত মালিকের Gmail ঠিকানা দিন।",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          OutlinedTextField(
+            value = googleName,
+            onValueChange = { googleName = it },
+            label = { Text("মালিকের নাম (ঐচ্ছিক)") },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+          )
+          OutlinedTextField(
+            value = googleEmail,
+            onValueChange = {
+              googleEmail = it
+              emailError = null
+            },
+            label = { Text("মালিকের Google ইমেইল") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            isError = emailError != null,
+            supportingText = emailError?.let { { Text(it) } },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth().testTag("admin_google_email_input"),
+          )
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            if (!googleEmail.contains("@") || !googleEmail.contains(".")) {
+              emailError = "সঠিক ইমেইল দিন"
+            } else {
+              showOwnerGoogleDialog = false
+              onLoginAdminWithGoogle(googleName, googleEmail)
+            }
+          }
+        ) {
+          Text("যাচাই করুন")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showOwnerGoogleDialog = false }) { Text("বাতিল") }
+      },
+    )
   }
 }

@@ -50,10 +50,18 @@ class StoreRepository(
   fun observeCustomerOrders(customerId: String): Flow<List<OrderWithItems>> =
     orderDao.observeCustomerOrders(customerId)
 
+  companion object {
+    const val AUTHORIZED_OWNER_EMAIL = "priyaranjansingha661@gmail.com"
+  }
+
   private suspend fun requireAdminSession() {
     val session = sessionPrefs.sessionFlow.first()
     if (session.role != UserRole.ADMIN || session.userId.isBlank()) {
       throw SecurityException("অনুমতি নেই: শুধুমাত্র অনুমোদিত মালিক এই কাজটি করতে পারবেন")
+    }
+    if (session.userId.trim().lowercase() != AUTHORIZED_OWNER_EMAIL) {
+      sessionPrefs.clearSession()
+      throw SecurityException("অনুমতি নেই: শুধুমাত্র অনুমোদিত মালিক অ্যাকাউন্ট অনুমোদিত")
     }
     val admin = adminDao.findByEmail(session.userId)
     if (admin == null) {
@@ -70,6 +78,30 @@ class StoreRepository(
     return session.userId
   }
 
+  private suspend fun ensureAuthorizedOwnerAdmin(name: String, cleanEmail: String) {
+    val existing = adminDao.findByEmail(cleanEmail)
+    if (existing == null) {
+      if (adminDao.getAdminCount() > 0) {
+        throw SecurityException("অ্যাডমিন অ্যাকাউন্ট ইতিমধ্যেই অনুমোদিত মালিকের জন্য নির্ধারিত")
+      }
+      val displayName = name.trim().ifBlank { "দোকান মালিক" }
+      adminDao.insertAdmin(
+        AdminAccountEntity(
+          email = cleanEmail,
+          name = displayName,
+          passwordHash = "",
+          salt = "",
+        )
+      )
+    } else if (name.trim().isNotBlank() && existing.name == "দোকান মালিক") {
+      adminDao.updateAdmin(existing.copy(name = name.trim()))
+    }
+    if (settingsDao.getSettings() == null) {
+      settingsDao.saveSettings(StoreSettingsEntity())
+    }
+    sessionPrefs.saveSession(UserRole.ADMIN, cleanEmail)
+  }
+
   // --- Private Admin Authentication (never exposed in customer UI) ---
 
   suspend fun setupOwnerAdmin(name: String, email: String, password: String): Result<Unit> =
@@ -82,6 +114,9 @@ class StoreRepository(
       val cleanName = name.trim()
       require(cleanName.isNotBlank()) { "দোকানের মালিকের নাম দিন" }
       require(cleanEmail.contains("@") && cleanEmail.contains(".")) { "সঠিক ইমেইল ঠিকানা দিন" }
+      if (cleanEmail != AUTHORIZED_OWNER_EMAIL) {
+        throw SecurityException("শুধুমাত্র অনুমোদিত মালিক অ্যাকাউন্টই অ্যাডমিন হিসেবে অনুমোদিত")
+      }
       require(password.length >= 6) { "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" }
       if (adminDao.getAdminCount() > 0) {
         throw IllegalStateException("অ্যাডমিন অ্যাকাউন্ট ইতিমধ্যেই তৈরি করা হয়েছে")
@@ -112,14 +147,38 @@ class StoreRepository(
       require(cleanEmail.isNotBlank() && password.isNotBlank()) {
         "ইমেইল এবং পাসওয়ার্ড দিন"
       }
+      if (cleanEmail != AUTHORIZED_OWNER_EMAIL) {
+        throw SecurityException("অনুমোদিত মালিক অ্যাকাউন্ট পাওয়া যায়নি")
+      }
       val admin =
         adminDao.findByEmail(cleanEmail)
           ?: throw IllegalArgumentException("অনুমোদিত মালিক অ্যাকাউন্ট পাওয়া যায়নি")
+      if (admin.passwordHash.isBlank() || admin.salt.isBlank()) {
+        throw IllegalArgumentException(
+          "এই অ্যাকাউন্টে পাসওয়ার্ড সেট করা নেই। অনুমোদিত Google অ্যাকাউন্ট দিয়ে লগইন করুন।"
+        )
+      }
       val valid = PasswordHasher.verifyPassword(password, admin.salt, admin.passwordHash)
       if (!valid) {
         throw IllegalArgumentException("ভুল পাসওয়ার্ড! আবার চেষ্টা করুন")
       }
       sessionPrefs.saveSession(UserRole.ADMIN, admin.email)
+    }
+
+  suspend fun loginAdminWithGoogle(name: String, email: String): Result<Unit> =
+    runCatching {
+      val currentSession = sessionPrefs.sessionFlow.first()
+      if (currentSession.role == UserRole.CUSTOMER) {
+        throw SecurityException("ক্রেতা অ্যাকাউন্ট দিয়ে অ্যাডমিন প্যানেলে প্রবেশ করা যাবে না")
+      }
+      val cleanEmail = email.trim().lowercase()
+      require(cleanEmail.contains("@") && cleanEmail.contains(".")) {
+        "সঠিক Google ইমেইল ঠিকানা দিন"
+      }
+      if (cleanEmail != AUTHORIZED_OWNER_EMAIL) {
+        throw SecurityException("অ্যাক্সেস অনুমোদিত নয়: শুধুমাত্র অনুমোদিত মালিকের Google অ্যাকাউন্ট অনুমোদিত")
+      }
+      ensureAuthorizedOwnerAdmin(name, cleanEmail)
     }
 
   suspend fun changeAdminPassword(
@@ -130,8 +189,10 @@ class StoreRepository(
       requireAdminSession()
       val email = sessionPrefs.sessionFlow.first().userId
       val admin = adminDao.findByEmail(email) ?: throw IllegalStateException("অ্যাডমিন পাওয়া যায়নি")
-      if (!PasswordHasher.verifyPassword(currentPassword, admin.salt, admin.passwordHash)) {
-        throw IllegalArgumentException("বর্তমান পাসওয়ার্ডটি সঠিক নয়")
+      if (admin.passwordHash.isNotBlank() && admin.salt.isNotBlank()) {
+        if (!PasswordHasher.verifyPassword(currentPassword, admin.salt, admin.passwordHash)) {
+          throw IllegalArgumentException("বর্তমান পাসওয়ার্ডটি সঠিক নয়")
+        }
       }
       require(newPassword.length >= 6) { "নতুন পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে" }
       val newSalt = PasswordHasher.generateSalt()
@@ -139,7 +200,7 @@ class StoreRepository(
       adminDao.updateAdmin(admin.copy(passwordHash = newHash, salt = newSalt))
     }
 
-  // --- Customer Authentication ---
+  // --- Customer & Google Authentication ---
 
   suspend fun loginCustomerWithPhone(name: String, phone: String): Result<Unit> =
     runCatching {
@@ -162,12 +223,21 @@ class StoreRepository(
       sessionPrefs.saveSession(UserRole.CUSTOMER, id)
     }
 
-  suspend fun loginCustomerWithGoogle(name: String, email: String): Result<Unit> =
+  suspend fun loginWithGoogle(name: String, email: String): Result<UserRole> =
     runCatching {
       val cleanEmail = email.trim().lowercase()
       require(cleanEmail.contains("@") && cleanEmail.contains(".")) {
         "সঠিক Google ইমেইল ঠিকানা দিন"
       }
+      if (cleanEmail == AUTHORIZED_OWNER_EMAIL) {
+        val currentSession = sessionPrefs.sessionFlow.first()
+        if (currentSession.role == UserRole.CUSTOMER) {
+          throw SecurityException("ক্রেতা সেশন থেকে সরাসরি অ্যাডমিনে পরিবর্তন করা যাবে না")
+        }
+        ensureAuthorizedOwnerAdmin(name, cleanEmail)
+        return@runCatching UserRole.ADMIN
+      }
+
       val id = "google:$cleanEmail"
       val existing = customerDao.getCustomerById(id)
       val displayName = name.trim().ifBlank { existing?.name ?: cleanEmail.substringBefore("@") }
@@ -183,7 +253,11 @@ class StoreRepository(
         )
       customerDao.upsertCustomer(entity)
       sessionPrefs.saveSession(UserRole.CUSTOMER, id)
+      UserRole.CUSTOMER
     }
+
+  suspend fun loginCustomerWithGoogle(name: String, email: String): Result<Unit> =
+    loginWithGoogle(name, email).map {}
 
   suspend fun updateCustomerProfile(name: String, phone: String, address: String): Result<Unit> =
     runCatching {

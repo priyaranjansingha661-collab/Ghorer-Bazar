@@ -34,15 +34,22 @@ class MainActivity : ComponentActivity() {
         val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
         val uiMessage by viewModel.uiMessage.collectAsStateWithLifecycle()
 
-        // Ensure logging out of Admin returns to the public customer login screen
-        LaunchedEffect(session.role) {
-          if (session.role == UserRole.ADMIN) {
+        val isAuthorizedAdmin =
+          session.role == UserRole.ADMIN &&
+            session.userId.equals(
+              com.example.data.repository.StoreRepository.AUTHORIZED_OWNER_EMAIL,
+              ignoreCase = true,
+            )
+
+        // Ensure logging in as Admin clears any pending private route flag
+        LaunchedEffect(isAuthorizedAdmin) {
+          if (isAuthorizedAdmin) {
             privateAdminRequested = false
           }
         }
 
         when {
-          session.role == UserRole.ADMIN -> AdminShell(viewModel = viewModel)
+          isAuthorizedAdmin -> AdminShell(viewModel = viewModel)
           privateAdminRequested ->
             PrivateAdminGateScreen(
               isCustomerSignedIn = session.role == UserRole.CUSTOMER,
@@ -57,6 +64,11 @@ class MainActivity : ComponentActivity() {
               },
               onLoginAdmin = { email, pass ->
                 viewModel.loginAdmin(email, pass) {
+                  privateAdminRequested = false
+                }
+              },
+              onLoginAdminWithGoogle = { name, email ->
+                viewModel.loginAdminWithGoogle(name, email) {
                   privateAdminRequested = false
                 }
               },
