@@ -69,11 +69,11 @@ jobs:
           if [ -s "$TARGET_FILE" ]; then
             echo "Verified existing $TARGET_FILE."
           elif [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-            TRIMMED="$(printf '%s' "$GOOGLE_SERVICES_JSON" | sed -e 's/^[[:space:]]*//')"
+            TRIMMED="$(printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]')"
             if [[ "$TRIMMED" == \{* ]]; then
               printf '%s\n' "$GOOGLE_SERVICES_JSON" > "$TARGET_FILE"
             else
-              printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]' | base64 -d > "$TARGET_FILE"
+              printf '%s' "$TRIMMED" | base64 -d > "$TARGET_FILE"
             fi
             if [ ! -s "$TARGET_FILE" ]; then
               echo "Error: Failed to write $TARGET_FILE from GOOGLE_SERVICES_JSON secret." >&2
