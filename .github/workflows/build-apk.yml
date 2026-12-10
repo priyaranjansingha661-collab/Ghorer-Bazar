@@ -73,15 +73,34 @@ jobs:
             if [[ "$TRIMMED" == \{* ]]; then
               printf '%s\n' "$GOOGLE_SERVICES_JSON" > "$TARGET_FILE"
             else
-              printf '%s' "$TRIMMED" | base64 -d > "$TARGET_FILE"
+              if ! printf '%s' "$TRIMMED" | base64 -d > "$TARGET_FILE" 2>/dev/null; then
+                echo "::error::GOOGLE_SERVICES_JSON secret is neither valid JSON nor valid base64. Paste the raw contents of app/google-services.json into the GOOGLE_SERVICES_JSON repository secret." >&2
+                exit 1
+              fi
             fi
             if [ ! -s "$TARGET_FILE" ]; then
-              echo "Error: Failed to write $TARGET_FILE from GOOGLE_SERVICES_JSON secret." >&2
+              echo "::error::Failed to write $TARGET_FILE from GOOGLE_SERVICES_JSON secret." >&2
+              exit 1
+            fi
+            if ! python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert isinstance(d, dict) and "project_info" in d and "client" in d' "$TARGET_FILE" 2>/dev/null; then
+              rm -f "$TARGET_FILE"
+              echo "::error::GOOGLE_SERVICES_JSON secret does not contain a valid Firebase google-services.json structure." >&2
               exit 1
             fi
             echo "Configured $TARGET_FILE from GitHub secret GOOGLE_SERVICES_JSON."
           else
-            echo "::error::Missing app/google-services.json. Add the contents of app/google-services.json as a GitHub Repository Secret named GOOGLE_SERVICES_JSON (Settings -> Secrets and variables -> Actions), or upload app/google-services.json to the repository." >&2
+            echo "::error::Missing app/google-services.json. Go to GitHub Repository Settings -> Secrets and variables -> Actions -> New repository secret, name it GOOGLE_SERVICES_JSON, and paste the full contents of app/google-services.json." >&2
+            {
+              echo "### Missing Firebase Configuration"
+              echo ""
+              echo "The workflow could not find \`app/google-services.json\`."
+              echo ""
+              echo "1. Open your GitHub repository **Settings → Secrets and variables → Actions**."
+              echo "2. Click **New repository secret**."
+              echo "3. Set **Name** to \`GOOGLE_SERVICES_JSON\` and paste the full JSON contents of \`app/google-services.json\`."
+              echo "4. Optionally add \`DEBUG_KEYSTORE_BASE64\` (from \`debug.keystore.base64\`) so Google Sign-In works with your registered SHA-1."
+              echo "5. Re-run this workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
 
