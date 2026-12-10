@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
               isBusy = isBusy,
               uiMessage = uiMessage,
               onClearMessage = { viewModel.clearMessage() },
+              onShowMessage = { viewModel.postMessage(it) },
               onLoginCustomerPhone = { name, phone ->
                 viewModel.loginCustomerWithPhone(name, phone)
               },

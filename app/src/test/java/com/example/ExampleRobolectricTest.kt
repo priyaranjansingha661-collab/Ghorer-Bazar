@@ -344,4 +344,16 @@ class ExampleRobolectricTest {
       assertEquals(1, products.count { com.example.data.local.StoreCategories.matchesHomeCategory(it, "ফল") })
       assertEquals(1, products.count { com.example.data.local.StoreCategories.matchesHomeCategory(it, "অন্যান্য") })
     }
+
+  @Test
+  fun `mobile login accepts 10 digit, 11 digit, and prefixed country code numbers`() = runTest {
+    assertTrue(repo.loginCustomerWithPhone("সুমনা", "+91 9876543210").isSuccess)
+    assertEquals(UserRole.CUSTOMER, repo.sessionFlow.first().role)
+    assertEquals("phone:9876543210", repo.sessionFlow.first().userId)
+
+    repo.logout()
+    assertTrue(repo.loginCustomerWithPhone("তানভীর", "01712345678").isSuccess)
+    assertEquals(UserRole.CUSTOMER, repo.sessionFlow.first().role)
+    assertEquals("1712345678", repo.observeCustomer(repo.sessionFlow.first().userId).first()!!.phone)
+  }
 }

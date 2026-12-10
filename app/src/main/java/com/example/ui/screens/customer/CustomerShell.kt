@@ -14,11 +14,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.ShoppingCart
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -60,14 +60,18 @@ import com.example.ui.theme.PureWhite
 import com.example.ui.viewmodel.StoreViewModel
 
 enum class CustomerTab(val labelBn: String, val icon: ImageVector) {
-  BAZAR("বাজার", Icons.Rounded.Storefront),
-  MY_ORDERS("আমার অর্ডার", Icons.Rounded.ReceiptLong),
+  BAZAR("বাজার", Icons.Rounded.ShoppingBag),
+  MY_ORDERS("আমার অর্ডার", Icons.AutoMirrored.Rounded.ReceiptLong),
   CONTACT("যোগাযোগ", Icons.Rounded.Call),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CustomerShell(viewModel: StoreViewModel) {
+fun CustomerShell(
+  viewModel: StoreViewModel,
+  isGuest: Boolean = false,
+  onRequireLogin: () -> Unit = {},
+) {
   val products by viewModel.allProducts.collectAsStateWithLifecycle()
   val cartItems by viewModel.customerCart.collectAsStateWithLifecycle()
   val orders by viewModel.customerOrders.collectAsStateWithLifecycle()
@@ -92,11 +96,22 @@ fun CustomerShell(viewModel: StoreViewModel) {
   var isCheckingOut by rememberSaveable { mutableStateOf(false) }
   var confirmedOrderNum by rememberSaveable { mutableStateOf<String?>(null) }
 
-  BackHandler(enabled = isCheckingOut || isViewingCart || currentTab != CustomerTab.BAZAR) {
+  BackHandler(enabled = isCheckingOut || isViewingCart || currentTab != CustomerTab.BAZAR || isGuest) {
     when {
       isCheckingOut -> isCheckingOut = false
       isViewingCart -> isViewingCart = false
-      else -> currentTab = CustomerTab.BAZAR
+      currentTab != CustomerTab.BAZAR -> currentTab = CustomerTab.BAZAR
+      isGuest -> onRequireLogin()
+    }
+  }
+
+  fun openCartOrPromptLogin() {
+    if (isGuest) {
+      viewModel.postMessage("কার্ট ব্যবহার করতে অনুগ্রহ করে লগইন করুন")
+      onRequireLogin()
+    } else {
+      isCheckingOut = false
+      isViewingCart = true
     }
   }
 
@@ -124,10 +139,7 @@ fun CustomerShell(viewModel: StoreViewModel) {
           Spacer(modifier = Modifier.weight(1f))
           NavigationRailItem(
             selected = isViewingCart || isCheckingOut,
-            onClick = {
-              isCheckingOut = false
-              isViewingCart = true
-            },
+            onClick = { openCartOrPromptLogin() },
             icon = {
               BadgedBox(
                 badge = {
@@ -180,7 +192,7 @@ fun CustomerShell(viewModel: StoreViewModel) {
               actions = {
                 if (!isViewingCart && !isCheckingOut) {
                   IconButton(
-                    onClick = { isViewingCart = true },
+                    onClick = { openCartOrPromptLogin() },
                     modifier = Modifier.testTag("top_cart_button"),
                   ) {
                     BadgedBox(
@@ -238,11 +250,11 @@ fun CustomerShell(viewModel: StoreViewModel) {
                   },
                   colors =
                     NavigationBarItemDefaults.colors(
-                      selectedIconColor = GreenPrimary,
+                      selectedIconColor = PureWhite,
                       selectedTextColor = GreenPrimary,
-                      indicatorColor = GreenPrimaryContainer,
-                      unselectedIconColor = Color(0xFF5A6F63),
-                      unselectedTextColor = Color(0xFF5A6F63),
+                      indicatorColor = GreenPrimary,
+                      unselectedIconColor = Color(0xFF424A44),
+                      unselectedTextColor = Color(0xFF424A44),
                     ),
                   modifier = Modifier.testTag("bottom_tab_${tab.name.lowercase()}"),
                 )
@@ -297,14 +309,23 @@ fun CustomerShell(viewModel: StoreViewModel) {
                   searchQuery = searchQuery,
                   onSelectCategory = { selectedCategory = it },
                   onSearchQueryChange = { searchQuery = it },
-                  onAdjustCart = { prod, delta -> viewModel.addToCart(prod, delta) },
-                  onOpenCart = { isViewingCart = true },
+                  onAdjustCart = { prod, delta ->
+                    if (isGuest) {
+                      viewModel.postMessage("কার্টে পণ্য যোগ করতে অনুগ্রহ করে লগইন করুন")
+                      onRequireLogin()
+                    } else {
+                      viewModel.addToCart(prod, delta)
+                    }
+                  },
+                  onOpenCart = { openCartOrPromptLogin() },
                 )
               currentTab == CustomerTab.MY_ORDERS ->
                 CustomerOrdersScreen(
                   orders = orders,
                   onCancelOrder = { viewModel.cancelCustomerOrder(it) },
                   onBrowseShop = { currentTab = CustomerTab.BAZAR },
+                  isGuest = isGuest,
+                  onRequireLogin = onRequireLogin,
                 )
               currentTab == CustomerTab.CONTACT ->
                 CustomerContactScreen(
@@ -316,6 +337,8 @@ fun CustomerShell(viewModel: StoreViewModel) {
                   },
                   onGoToOrders = { currentTab = CustomerTab.MY_ORDERS },
                   onLogout = { viewModel.logout() },
+                  isGuest = isGuest,
+                  onRequireLogin = onRequireLogin,
                 )
             }
           }

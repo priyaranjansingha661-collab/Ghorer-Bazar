@@ -179,7 +179,7 @@ fun CustomerCheckoutScreen(
         OutlinedTextField(
           value = phone,
           onValueChange = {
-            phone = it.filter { c -> c.isDigit() }.take(10)
+            phone = it.filter { c -> c.isDigit() }.take(13)
             formError = null
           },
           label = { Text("মোবাইল নম্বর *") },
@@ -408,7 +408,7 @@ fun CustomerCheckoutScreen(
           }
         when {
           name.isBlank() -> formError = "গ্রাহকের নাম দিন"
-          phone.length != 10 -> formError = "১০ সংখ্যার সঠিক মোবাইল নম্বর দিন"
+          phone.filter { it.isDigit() }.length < 10 -> formError = "কমপক্ষে ১০ সংখ্যার সঠিক মোবাইল নম্বর দিন"
           address.trim().length < 6 -> formError = "সম্পূর্ণ ডেলিভারি ঠিকানা দিন"
           selectedMethod == PaymentMethod.UPI && settings.upiId.isBlank() ->
             formError = "দোকানের UPI আইডি সেট করা নেই"

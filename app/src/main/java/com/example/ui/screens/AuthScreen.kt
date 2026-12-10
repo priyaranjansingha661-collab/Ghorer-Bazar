@@ -88,6 +88,7 @@ fun AuthScreen(
   isBusy: Boolean,
   uiMessage: String?,
   onClearMessage: () -> Unit,
+  onShowMessage: (String) -> Unit,
   onLoginCustomerPhone: (name: String, phone: String) -> Unit,
   onLoginCustomerGoogle: (name: String, email: String) -> Unit,
 ) {
@@ -104,7 +105,7 @@ fun AuthScreen(
     containerColor = MaterialTheme.colorScheme.background,
   ) { innerPadding ->
     Box(
-      modifier = Modifier.fillMaxSize().padding(innerPadding),
+      modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding()),
       contentAlignment = Alignment.TopCenter,
     ) {
       Column(
@@ -117,7 +118,10 @@ fun AuthScreen(
         Box(
           modifier =
             Modifier.fillMaxWidth()
-              .background(Brush.verticalGradient(colors = listOf(GreenPrimary, GreenSecondary)))
+              .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
+              .background(
+                Brush.verticalGradient(colors = listOf(Color(0xFF064E31), GreenPrimary, GreenSecondary))
+              )
               .statusBarsPadding()
               .padding(horizontal = 20.dp, vertical = 22.dp)
         ) {
@@ -142,9 +146,9 @@ fun AuthScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = "প্রতিদিন তাজা বাজার সরাসরি আপনার ঘরে",
+              text = "তাজা শাকসবজি, ফল ও নিত্যপ্রয়োজনীয় বাজার সরাসরি ঘরে",
               style = MaterialTheme.typography.bodyMedium,
-              color = Color.White.copy(alpha = 0.9f),
+              color = Color.White.copy(alpha = 0.92f),
               textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(14.dp))
@@ -154,18 +158,19 @@ fun AuthScreen(
               contentScale = ContentScale.Crop,
               modifier =
                 Modifier.fillMaxWidth()
-                  .height(130.dp)
+                  .height(124.dp)
                   .clip(RoundedCornerShape(16.dp)),
             )
           }
         }
 
         Column(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
         ) {
           CustomerAuthCard(
             isBusy = isBusy,
+            onShowMessage = onShowMessage,
             onLoginCustomerPhone = onLoginCustomerPhone,
             onLoginCustomerGoogle = onLoginCustomerGoogle,
           )
@@ -179,15 +184,38 @@ fun AuthScreen(
 @Composable
 private fun CustomerAuthCard(
   isBusy: Boolean,
+  onShowMessage: (String) -> Unit,
   onLoginCustomerPhone: (name: String, phone: String) -> Unit,
   onLoginCustomerGoogle: (name: String, email: String) -> Unit,
 ) {
+  val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+  val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+
   var name by rememberSaveable { mutableStateOf("") }
   var phone by rememberSaveable { mutableStateOf("") }
+  var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
   var generatedOtp by rememberSaveable { mutableStateOf<String?>(null) }
   var enteredOtp by rememberSaveable { mutableStateOf("") }
   var otpError by rememberSaveable { mutableStateOf<String?>(null) }
+  var showOtpDialog by rememberSaveable { mutableStateOf(false) }
   var showGoogleDialog by rememberSaveable { mutableStateOf(false) }
+
+  fun triggerOtpGeneration() {
+    val cleanDigits = phone.filter { it.isDigit() }
+    if (cleanDigits.length < 10) {
+      phoneError = "কমপক্ষে ১০ সংখ্যার সঠিক মোবাইল নম্বর দিন"
+      return
+    }
+    focusManager.clearFocus()
+    keyboardController?.hide()
+    val code = Random.nextInt(100000, 999999).toString()
+    generatedOtp = code
+    enteredOtp = ""
+    otpError = null
+    phoneError = null
+    showOtpDialog = true
+    onShowMessage("আপনার যাচাইকরণ OTP: $code")
+  }
 
   Card(
     modifier = Modifier.fillMaxWidth(),
@@ -222,15 +250,16 @@ private fun CustomerAuthCard(
       OutlinedTextField(
         value = phone,
         onValueChange = { input ->
-          val digits = input.filter { it.isDigit() }.take(10)
-          phone = digits
+          phone = input.filter { it.isDigit() }.take(13)
+          phoneError = null
           otpError = null
         },
-        label = { Text("মোবাইল নম্বর (+91)") },
-        placeholder = { Text("১০ সংখ্যার মোবাইল নম্বর") },
-        prefix = { Text("+91 ") },
+        label = { Text("মোবাইল নম্বর") },
+        placeholder = { Text("১০ বা ১১ সংখ্যার মোবাইল নম্বর") },
         leadingIcon = { Icon(Icons.Rounded.PhoneAndroid, contentDescription = null) },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        isError = phoneError != null,
+        supportingText = phoneError?.let { { Text(it) } },
         singleLine = true,
         shape = RoundedCornerShape(14.dp),
         modifier = Modifier.fillMaxWidth().testTag("customer_phone_input"),
@@ -240,32 +269,38 @@ private fun CustomerAuthCard(
         Column {
           Spacer(modifier = Modifier.height(12.dp))
           Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.primaryContainer,
             modifier = Modifier.fillMaxWidth(),
           ) {
-            Row(
-              modifier = Modifier.padding(12.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Sms,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-              )
-              Spacer(modifier = Modifier.width(10.dp))
-              Column {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                  imageVector = Icons.Rounded.Sms,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                  text = "যাচাইকরণ OTP: ${generatedOtp.orEmpty()}",
-                  style = MaterialTheme.typography.titleSmall,
+                  text = "আপনার OTP কোড: ${generatedOtp.orEmpty()}",
+                  style = MaterialTheme.typography.titleMedium,
                   fontWeight = FontWeight.Bold,
                   color = MaterialTheme.colorScheme.primary,
                 )
-                Text(
-                  text = "অফলাইন মোড সক্রিয় — উপরের ৬ সংখ্যার কোডটি লিখুন",
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+              }
+              Text(
+                text = "SMS সার্ভার ছাড়া ইন-অ্যাপ যাচাই সক্রিয় — এই ৬ সংখ্যার কোডটি নিচে লিখুন অথবা অটো-ফিল চাপুন।",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+              )
+              TextButton(
+                onClick = {
+                  enteredOtp = generatedOtp.orEmpty()
+                  otpError = null
+                },
+                modifier = Modifier.align(Alignment.End),
+              ) {
+                Text("OTP অটো-ফিল করুন", fontWeight = FontWeight.Bold)
               }
             }
           }
@@ -276,7 +311,7 @@ private fun CustomerAuthCard(
               enteredOtp = it.filter { ch -> ch.isDigit() }.take(6)
               otpError = null
             },
-            label = { Text("OTP কোড লিখুন") },
+            label = { Text("৬ সংখ্যার OTP কোড লিখুন") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
             isError = otpError != null,
@@ -291,15 +326,8 @@ private fun CustomerAuthCard(
 
       if (generatedOtp == null) {
         Button(
-          onClick = {
-            if (phone.length != 10) {
-              otpError = "১০ সংখ্যার সঠিক মোবাইল নম্বর দিন"
-            } else {
-              generatedOtp = Random.nextInt(100000, 999999).toString()
-              enteredOtp = ""
-            }
-          },
-          enabled = !isBusy && phone.length == 10,
+          onClick = { triggerOtpGeneration() },
+          enabled = !isBusy,
           shape = RoundedCornerShape(14.dp),
           modifier = Modifier.fillMaxWidth().height(50.dp).testTag("send_otp_button"),
         ) {
@@ -308,11 +336,8 @@ private fun CustomerAuthCard(
       } else {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
           OutlinedButton(
-            onClick = {
-              generatedOtp = Random.nextInt(100000, 999999).toString()
-              enteredOtp = ""
-              otpError = null
-            },
+            onClick = { triggerOtpGeneration() },
+            enabled = !isBusy,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.height(50.dp),
           ) {
@@ -326,7 +351,7 @@ private fun CustomerAuthCard(
                 otpError = "সঠিক ৬ সংখ্যার OTP কোড দিন"
               }
             },
-            enabled = !isBusy && enteredOtp.length == 6,
+            enabled = !isBusy,
             shape = RoundedCornerShape(14.dp),
             modifier = Modifier.weight(1f).height(50.dp).testTag("verify_otp_button"),
           ) {
@@ -363,6 +388,76 @@ private fun CustomerAuthCard(
         Text("Google অ্যাকাউন্ট দিয়ে লগইন", fontWeight = FontWeight.SemiBold)
       }
     }
+  }
+
+  if (showOtpDialog && generatedOtp != null) {
+    AlertDialog(
+      onDismissRequest = { showOtpDialog = false },
+      icon = {
+        Icon(
+          imageVector = Icons.Rounded.Sms,
+          contentDescription = null,
+          tint = GreenPrimary,
+          modifier = Modifier.size(34.dp),
+        )
+      },
+      title = {
+        Text(
+          text = "OTP: ${generatedOtp.orEmpty()}",
+          fontWeight = FontWeight.Bold,
+          color = GreenPrimary,
+        )
+      },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text(
+            text = "SMS গেটওয়ে অফলাইন থাকায় আপনার যাচাইকরণ OTP সরাসরি এখানে দেখানো হয়েছে।",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          OutlinedTextField(
+            value = enteredOtp,
+            onValueChange = {
+              enteredOtp = it.filter { ch -> ch.isDigit() }.take(6)
+              otpError = null
+            },
+            label = { Text("উপরের ৬ সংখ্যার OTP লিখুন") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = otpError != null,
+            supportingText = otpError?.let { { Text(it) } },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            val code = generatedOtp.orEmpty()
+            enteredOtp = code
+            showOtpDialog = false
+            onLoginCustomerPhone(name, phone)
+          }
+        ) {
+          Text("OTP বসিয়ে লগইন করুন", fontWeight = FontWeight.SemiBold)
+        }
+      },
+      dismissButton = {
+        TextButton(
+          onClick = {
+            if (enteredOtp == generatedOtp) {
+              showOtpDialog = false
+              onLoginCustomerPhone(name, phone)
+            } else {
+              showOtpDialog = false
+            }
+          }
+        ) {
+          Text("বন্ধ করুন")
+        }
+      },
+    )
   }
 
   if (showGoogleDialog) {

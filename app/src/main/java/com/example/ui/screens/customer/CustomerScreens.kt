@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.LocationOn
@@ -44,7 +45,6 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.ShoppingCart
-import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -113,12 +113,12 @@ import com.example.util.Formatters
 
 private data class HomeCategorySpec(
   val label: String,
-  val drawableRes: Int,
+  val drawableRes: Int? = null,
 )
 
 private val HomeCategoryItems =
   listOf(
-    HomeCategorySpec("সব পণ্য", R.drawable.img_hero_grocery),
+    HomeCategorySpec("সব পণ্য", drawableRes = null),
     HomeCategorySpec("আলু", R.drawable.img_cat_potato_1796869479339),
     HomeCategorySpec("সবজি", R.drawable.img_cat_vegetables_1796869479421),
     HomeCategorySpec("শাক", R.drawable.img_cat_leafy_greens_1796869480871),
@@ -163,153 +163,126 @@ fun CustomerHomeScreen(
       modifier = Modifier.fillMaxSize(),
       contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-      // 1. Dark Green Header with "ঘরের বাজার", Top-Right Cart Icon, and Rounded Search Bar
+      // 1. Dark Green Header Bar ("ঘরের বাজার" + Top-Right Cart Icon)
       item {
         Box(
           modifier =
             Modifier.fillMaxWidth()
-              .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp))
-              .background(
-                Brush.verticalGradient(
-                  colors = listOf(Color(0xFF064E31), Color(0xFF0A6641))
-                )
-              )
+              .background(GreenPrimary)
               .statusBarsPadding()
-              .padding(horizontal = 16.dp, vertical = 14.dp)
+              .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
-          Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                  shape = CircleShape,
-                  color = PureWhite.copy(alpha = 0.16f),
-                  modifier = Modifier.size(42.dp),
-                ) {
-                  Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                      imageVector = Icons.Rounded.Storefront,
-                      contentDescription = "ঘরের বাজার",
-                      tint = PureWhite,
-                      modifier = Modifier.size(22.dp),
-                    )
-                  }
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Column {
-                  Text(
-                    text = "ঘরের বাজার",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = PureWhite,
-                  )
-                  Text(
-                    text = "Ghorer Bazar • প্রতিদিন তাজা বাজার",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = PureWhite.copy(alpha = 0.85f),
-                  )
-                }
-              }
-
-              Surface(
-                shape = CircleShape,
-                color = PureWhite.copy(alpha = 0.16f),
-                modifier = Modifier.size(48.dp).testTag("top_cart_button"),
-                onClick = onOpenCart,
-              ) {
-                Box(contentAlignment = Alignment.Center) {
-                  BadgedBox(
-                    badge = {
-                      if (cartCount > 0) {
-                        Badge(
-                          containerColor = Color(0xFFFFD54F),
-                          contentColor = Color(0xFF10241A),
-                        ) {
-                          Text(cartCount.toString(), fontWeight = FontWeight.Bold)
-                        }
-                      }
-                    }
-                  ) {
-                    Icon(
-                      imageVector = Icons.Rounded.ShoppingCart,
-                      contentDescription = "কার্ট দেখুন",
-                      tint = PureWhite,
-                      modifier = Modifier.size(24.dp),
-                    )
-                  }
-                }
-              }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Large Rounded Search Bar
-            Surface(
-              shape = RoundedCornerShape(50),
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = "ঘরের বাজার",
+              fontSize = 22.sp,
+              fontWeight = FontWeight.Bold,
               color = PureWhite,
-              shadowElevation = 3.dp,
-              modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+            )
+
+            IconButton(
+              onClick = onOpenCart,
+              modifier = Modifier.size(48.dp).testTag("top_cart_button"),
             ) {
-              Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+              BadgedBox(
+                badge = {
+                  if (cartCount > 0) {
+                    Badge(
+                      containerColor = Color(0xFFFDD835),
+                      contentColor = Color(0xFF10241A),
+                    ) {
+                      Text(cartCount.toString(), fontWeight = FontWeight.Bold)
+                    }
+                  }
+                }
               ) {
                 Icon(
-                  imageVector = Icons.Rounded.Search,
-                  contentDescription = "খুঁজুন",
-                  tint = GreenPrimary,
-                  modifier = Modifier.size(22.dp),
+                  imageVector = Icons.Rounded.ShoppingCart,
+                  contentDescription = "কার্ট দেখুন",
+                  tint = PureWhite,
+                  modifier = Modifier.size(26.dp),
                 )
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                  if (searchQuery.isEmpty()) {
-                    Text(
-                      text = "সবজি বা ফলের নাম খুঁজুন",
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = Color(0xFF6B7F74),
-                      maxLines = 1,
-                      overflow = TextOverflow.Ellipsis,
-                    )
-                  }
-                  BasicTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    singleLine = true,
-                    textStyle =
-                      TextStyle(
-                        color = Color(0xFF10241A),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                      ),
-                    cursorBrush = SolidColor(GreenPrimary),
-                    modifier = Modifier.fillMaxWidth().testTag("home_search_input"),
-                  )
-                }
-                if (searchQuery.isNotEmpty()) {
-                  IconButton(
-                    onClick = { onSearchQueryChange("") },
-                    modifier = Modifier.size(28.dp),
-                  ) {
-                    Icon(
-                      imageVector = Icons.Rounded.Close,
-                      contentDescription = "খোঁজা পরিষ্কার করুন",
-                      tint = Color(0xFF455E50),
-                      modifier = Modifier.size(18.dp),
-                    )
-                  }
-                }
               }
             }
           }
         }
       }
 
-      // 2. Horizontal Scrollable Product Categories with Images
+      // 2. White Top Strip: Rounded Search Bar + Horizontal Scrollable Category Circles
       item {
-        Column(modifier = Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Column(
+          modifier =
+            Modifier.fillMaxWidth()
+              .background(PureWhite)
+              .padding(top = 12.dp, bottom = 10.dp)
+        ) {
+          Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = PureWhite,
+            border = BorderStroke(1.dp, Color(0xFFE0E4E1)),
+            shadowElevation = 1.dp,
+            modifier =
+              Modifier.fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .heightIn(min = 52.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = "খুঁজুন",
+                tint = Color(0xFF4B554E),
+                modifier = Modifier.size(22.dp),
+              )
+              Spacer(modifier = Modifier.width(12.dp))
+              Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (searchQuery.isEmpty()) {
+                  Text(
+                    text = "সবজি বা ফলের নাম খুঁজুন",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF6B746E),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
+                BasicTextField(
+                  value = searchQuery,
+                  onValueChange = onSearchQueryChange,
+                  singleLine = true,
+                  textStyle =
+                    TextStyle(
+                      color = Color(0xFF1A211C),
+                      fontSize = 15.sp,
+                      fontWeight = FontWeight.Medium,
+                    ),
+                  cursorBrush = SolidColor(GreenPrimary),
+                  modifier = Modifier.fillMaxWidth().testTag("home_search_input"),
+                )
+              }
+              if (searchQuery.isNotEmpty()) {
+                IconButton(
+                  onClick = { onSearchQueryChange("") },
+                  modifier = Modifier.size(28.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "খোঁজা পরিষ্কার করুন",
+                    tint = Color(0xFF4B554E),
+                    modifier = Modifier.size(18.dp),
+                  )
+                }
+              }
+            }
+          }
+
+          Spacer(modifier = Modifier.height(14.dp))
+
           LazyRow(
             contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -319,38 +292,60 @@ fun CustomerHomeScreen(
               Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier =
-                  Modifier.width(72.dp)
+                  Modifier.width(68.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable { onSelectCategory(item.label) }
-                    .padding(vertical = 4.dp)
+                    .padding(vertical = 2.dp)
                     .testTag("home_category_${item.label}"),
               ) {
-                Box(
-                  modifier =
-                    Modifier.size(64.dp)
-                      .clip(CircleShape)
-                      .background(if (isSelected) Color(0xFFD8F5E3) else PureWhite)
-                      .border(
-                        width = if (isSelected) 2.5.dp else 1.dp,
-                        color = if (isSelected) GreenPrimary else Color(0xFFD7E8DD),
-                        shape = CircleShape,
-                      )
-                      .padding(3.dp),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Image(
-                    painter = painterResource(id = item.drawableRes),
-                    contentDescription = item.label,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape),
-                  )
+                if (item.drawableRes == null) {
+                  Box(
+                    modifier =
+                      Modifier.size(60.dp)
+                        .clip(CircleShape)
+                        .background(GreenPrimary)
+                        .border(
+                          width = if (isSelected) 2.5.dp else 0.dp,
+                          color = if (isSelected) Color(0xFFA5D6A7) else Color.Transparent,
+                          shape = CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.GridView,
+                      contentDescription = item.label,
+                      tint = PureWhite,
+                      modifier = Modifier.size(28.dp),
+                    )
+                  }
+                } else {
+                  Box(
+                    modifier =
+                      Modifier.size(60.dp)
+                        .clip(CircleShape)
+                        .background(PureWhite)
+                        .border(
+                          width = if (isSelected) 2.dp else 1.dp,
+                          color = if (isSelected) GreenPrimary else Color(0xFFDCE3DD),
+                          shape = CircleShape,
+                        )
+                        .padding(3.dp),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Image(
+                      painter = painterResource(id = item.drawableRes),
+                      contentDescription = item.label,
+                      contentScale = ContentScale.Crop,
+                      modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    )
+                  }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                   text = item.label,
-                  style = MaterialTheme.typography.labelMedium,
+                  fontSize = 13.sp,
                   fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                  color = if (isSelected) GreenPrimary else MaterialTheme.colorScheme.onSurface,
+                  color = if (isSelected) GreenPrimary else Color(0xFF262D28),
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                   textAlign = TextAlign.Center,
@@ -361,69 +356,86 @@ fun CustomerHomeScreen(
         }
       }
 
-      // 3. Editable Green Promotional Banner (below categories)
+      // 3. Editable Green Promotional Banner + Pager Dots
       if (settings.promoBannerEnabled && settings.promoBannerTitle.isNotBlank()) {
         item {
-          PromotionalOfferBanner(
-            title = settings.promoBannerTitle,
-            subtitle = settings.promoBannerSubtitle,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-          )
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            PromotionalOfferBanner(
+              title = settings.promoBannerTitle,
+              subtitle = settings.promoBannerSubtitle,
+              modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Box(
+                modifier =
+                  Modifier.size(6.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFC5CCC7))
+              )
+              Box(
+                modifier =
+                  Modifier.width(18.dp)
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(GreenPrimary)
+              )
+            }
+          }
         }
       } else {
-        item { Spacer(modifier = Modifier.height(10.dp)) }
+        item { Spacer(modifier = Modifier.height(8.dp)) }
       }
 
-      // 4. Section Header Row
+      // 4. Section Header Row ("সব পণ্য" on left, "0টি পণ্য" / count on right)
       item {
         Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          Text(
+            text = selectedCategory,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1A211C),
+          )
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              text = if (selectedCategory == "সব পণ্য") "সকল তাজা পণ্য" else selectedCategory,
-              style = MaterialTheme.typography.titleMedium,
-              fontWeight = FontWeight.Bold,
-              color = MaterialTheme.colorScheme.onBackground,
-            )
-            if (filteredProducts.isNotEmpty()) {
-              Spacer(modifier = Modifier.width(8.dp))
-              Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.primaryContainer,
+            if (selectedCategory != "সব পণ্য" || searchQuery.isNotBlank()) {
+              TextButton(
+                onClick = {
+                  onSelectCategory("সব পণ্য")
+                  onSearchQueryChange("")
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
               ) {
-                Text(
-                  text = "${filteredProducts.size}টি",
-                  style = MaterialTheme.typography.labelSmall,
-                  fontWeight = FontWeight.Bold,
-                  color = GreenPrimary,
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
+                Text("সব দেখুন", fontWeight = FontWeight.SemiBold)
               }
+              Spacer(modifier = Modifier.width(6.dp))
             }
-          }
-          if (selectedCategory != "সব পণ্য" || searchQuery.isNotBlank()) {
-            TextButton(
-              onClick = {
-                onSelectCategory("সব পণ্য")
-                onSearchQueryChange("")
-              },
-              contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-            ) {
-              Text("সব দেখুন", fontWeight = FontWeight.SemiBold)
-            }
+            Text(
+              text = "${filteredProducts.size}টি পণ্য",
+              fontSize = 14.sp,
+              fontWeight = FontWeight.Medium,
+              color = Color(0xFF6B746E),
+              modifier = Modifier.testTag("home_product_count"),
+            )
           }
         }
       }
 
-      // 5. Two-Column Product Grid or Empty State
+      // 5. Two-Column Product Grid or Clean Empty State
       if (products.isEmpty()) {
         item {
           EmptyStateCard(
             title = "এখনও কোনো পণ্য যোগ করা হয়নি।",
-            subtitle = "দোকানের মালিক পণ্য যোগ করলেই এখানে তাজা বাজার দেখা যাবে।",
+            subtitle = "নতুন তাজা পণ্য যোগ হলে এখানে দেখা যাবে।",
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
           )
         }
@@ -545,72 +557,54 @@ private fun PromotionalOfferBanner(
 ) {
   Card(
     modifier = modifier.fillMaxWidth().testTag("promo_offer_banner"),
-    shape = RoundedCornerShape(18.dp),
+    shape = RoundedCornerShape(14.dp),
+    border = BorderStroke(1.dp, Color(0xFFB4C834).copy(alpha = 0.7f)),
     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
   ) {
     Box(
       modifier =
         Modifier.fillMaxWidth()
           .background(
             Brush.horizontalGradient(
-              colors = listOf(Color(0xFF0A6641), Color(0xFF1A8754), Color(0xFF28A167))
+              colors = listOf(Color(0xFF1E6524), Color(0xFF2E7D32))
             )
           )
     ) {
       Canvas(modifier = Modifier.matchParentSize()) {
         drawCircle(
-          color = Color.White.copy(alpha = 0.08f),
-          radius = size.height * 0.85f,
-          center = Offset(size.width * 0.92f, size.height * 0.25f),
-        )
-        drawCircle(
-          color = Color.White.copy(alpha = 0.06f),
-          radius = size.height * 0.55f,
-          center = Offset(size.width * 0.78f, size.height * 0.9f),
+          color = Color.White.copy(alpha = 0.05f),
+          radius = size.height * 0.8f,
+          center = Offset(size.width * 0.9f, size.height * 0.25f),
         )
       }
 
-      Row(
+      Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Surface(
-          shape = CircleShape,
-          color = Color(0xFFFFD54F),
-          modifier = Modifier.size(46.dp),
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            Icon(
-              imageVector = Icons.Rounded.LocalOffer,
-              contentDescription = "বিশেষ অফার",
-              tint = Color(0xFF064E31),
-              modifier = Modifier.size(24.dp),
-            )
-          }
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(
+            imageVector = Icons.Rounded.LocalOffer,
+            contentDescription = "বিশেষ অফার",
+            tint = Color(0xFFFDD835),
+            modifier = Modifier.size(20.dp),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
           Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
+            color = Color(0xFFFDD835),
+          )
+        }
+        if (subtitle.isNotBlank()) {
+          Text(
+            text = subtitle,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
             color = PureWhite,
           )
-          if (subtitle.isNotBlank()) {
-            Surface(
-              shape = RoundedCornerShape(50),
-              color = PureWhite.copy(alpha = 0.22f),
-            ) {
-              Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = PureWhite,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-              )
-            }
-          }
         }
       }
     }
@@ -628,10 +622,10 @@ fun CustomerProductCard(
 ) {
   Card(
     modifier = modifier,
-    shape = RoundedCornerShape(18.dp),
+    shape = RoundedCornerShape(14.dp),
     colors = CardDefaults.cardColors(containerColor = PureWhite),
     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-    border = BorderStroke(1.dp, Color(0xFFE6EFE9)),
+    border = BorderStroke(1.dp, Color(0xFFEAEFEA)),
     onClick = onClickCard,
   ) {
     Column(modifier = Modifier.fillMaxWidth().padding(10.dp)) {
@@ -640,7 +634,7 @@ fun CustomerProductCard(
           imagePath = product.imagePath,
           contentDescription = product.name,
           modifier = Modifier.fillMaxWidth().height(124.dp),
-          cornerRadius = 14.dp,
+          cornerRadius = 10.dp,
         )
         if (product.stock <= 0) {
           Surface(
@@ -673,79 +667,99 @@ fun CustomerProductCard(
         }
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(10.dp))
       Text(
         text = product.name,
-        style = MaterialTheme.typography.titleSmall,
+        fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
-        color = Color(0xFF10241A),
+        color = Color(0xFF1A211C),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
       )
       Spacer(modifier = Modifier.height(2.dp))
       Text(
         text = product.unit,
-        style = MaterialTheme.typography.bodySmall,
-        color = Color(0xFF455E50),
+        fontSize = 13.sp,
+        color = Color(0xFF6B746E),
         maxLines = 1,
       )
-      Spacer(modifier = Modifier.height(6.dp))
-      Text(
-        text = Formatters.formatRupees(product.sellingPrice),
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.Bold,
-        color = GreenPrimary,
-      )
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
       if (qtyInCart <= 0) {
-        Button(
-          onClick = onAdd,
-          enabled = product.stock > 0,
-          shape = RoundedCornerShape(12.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = GreenPrimary,
-              contentColor = PureWhite,
-            ),
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-          modifier = Modifier.fillMaxWidth().height(38.dp).testTag("add_to_cart_${product.id}"),
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(modifier = Modifier.width(4.dp))
           Text(
-            text = if (product.stock > 0) "কার্টে যোগ" else "স্টক শেষ",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            text = Formatters.formatRupees(product.sellingPrice),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1A211C),
           )
+          OutlinedButton(
+            onClick = onAdd,
+            enabled = product.stock > 0,
+            shape = RoundedCornerShape(8.dp),
+            border =
+              BorderStroke(
+                width = 1.5.dp,
+                color = if (product.stock > 0) GreenPrimary else Color(0xFFC5CCC7),
+              ),
+            colors =
+              ButtonDefaults.outlinedButtonColors(
+                containerColor = PureWhite,
+                contentColor = GreenPrimary,
+              ),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+            modifier = Modifier.height(34.dp).testTag("add_to_cart_${product.id}"),
+          ) {
+            Text(
+              text = if (product.stock > 0) "যোগ করুন" else "স্টক শেষ",
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+            )
+          }
         }
       } else {
-        Surface(
-          shape = RoundedCornerShape(12.dp),
-          color = GreenPrimary,
-          modifier = Modifier.fillMaxWidth().height(38.dp),
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+          Text(
+            text = Formatters.formatRupees(product.sellingPrice),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = GreenPrimary,
+          )
+          Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = GreenPrimary,
+            modifier = Modifier.height(34.dp),
           ) {
-            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-              Icon(Icons.Rounded.Remove, contentDescription = "কমান", tint = PureWhite, modifier = Modifier.size(18.dp))
-            }
-            Text(
-              text = qtyInCart.toString(),
-              color = PureWhite,
-              style = MaterialTheme.typography.labelLarge,
-              fontWeight = FontWeight.Bold,
-            )
-            IconButton(
-              onClick = onAdd,
-              enabled = qtyInCart < product.stock,
-              modifier = Modifier.size(32.dp),
+            Row(
+              modifier = Modifier.padding(horizontal = 4.dp),
+              verticalAlignment = Alignment.CenterVertically,
             ) {
-              Icon(Icons.Rounded.Add, contentDescription = "বাড়ান", tint = PureWhite, modifier = Modifier.size(18.dp))
+              IconButton(onClick = onRemove, modifier = Modifier.size(28.dp)) {
+                Icon(Icons.Rounded.Remove, contentDescription = "কমান", tint = PureWhite, modifier = Modifier.size(16.dp))
+              }
+              Text(
+                text = qtyInCart.toString(),
+                color = PureWhite,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp),
+              )
+              IconButton(
+                onClick = onAdd,
+                enabled = qtyInCart < product.stock,
+                modifier = Modifier.size(28.dp),
+              ) {
+                Icon(Icons.Rounded.Add, contentDescription = "বাড়ান", tint = PureWhite, modifier = Modifier.size(16.dp))
+              }
             }
           }
         }
@@ -903,7 +917,21 @@ fun CustomerOrdersScreen(
   orders: List<OrderWithItems>,
   onCancelOrder: (Long) -> Unit,
   onBrowseShop: () -> Unit,
+  isGuest: Boolean = false,
+  onRequireLogin: () -> Unit = {},
 ) {
+  if (isGuest) {
+    Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+      EmptyStateCard(
+        title = "আপনার অর্ডার দেখতে লগইন করুন",
+        subtitle = "মোবাইল OTP বা Google অ্যাকাউন্ট দিয়ে লগইন করলে আপনার সব অর্ডার ও লাইভ ডেলিভারি স্ট্যাটাস দেখতে পাবেন।",
+        actionLabel = "লগইন করুন",
+        onAction = onRequireLogin,
+      )
+    }
+    return
+  }
+
   if (orders.isEmpty()) {
     Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
       EmptyStateCard(
@@ -1063,6 +1091,8 @@ fun CustomerContactScreen(
   onSaveProfile: (name: String, phone: String, address: String) -> Unit,
   onGoToOrders: () -> Unit,
   onLogout: () -> Unit,
+  isGuest: Boolean = false,
+  onRequireLogin: () -> Unit = {},
 ) {
   var name by rememberSaveable(customer?.id, customer?.name) { mutableStateOf(customer?.name ?: "") }
   var phone by rememberSaveable(customer?.id, customer?.phone) { mutableStateOf(customer?.phone ?: "") }
@@ -1136,6 +1166,30 @@ fun CustomerContactScreen(
       }
     }
 
+    if (isGuest) {
+      Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+      ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          Text("ক্রেতা অ্যাকাউন্ট", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+          Text(
+            text = "অর্ডার দিতে, কার্টে পণ্য রাখতে এবং ডেলিভারি ঠিকানা সংরক্ষণ করতে মোবাইল OTP বা Google অ্যাকাউন্ট দিয়ে লগইন করুন।",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+          Button(
+            onClick = onRequireLogin,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("guest_login_button"),
+          ) {
+            Text("লগইন / অ্যাকাউন্ট খুলুন", fontWeight = FontWeight.Bold)
+          }
+        }
+      }
+      return@Column
+    }
+
     // Customer Account Summary Card
     Card(
       shape = RoundedCornerShape(18.dp),
@@ -1194,7 +1248,7 @@ fun CustomerContactScreen(
         )
         OutlinedTextField(
           value = phone,
-          onValueChange = { phone = it.filter { c -> c.isDigit() }.take(10) },
+          onValueChange = { phone = it.filter { c -> c.isDigit() }.take(13) },
           label = { Text("মোবাইল নম্বর") },
           prefix = { Text("+91 ") },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
