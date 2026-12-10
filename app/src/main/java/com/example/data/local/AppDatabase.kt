@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     OrderItemEntity::class,
     StoreSettingsEntity::class,
   ],
-  version = 2,
+  version = 3,
   exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,6 +46,21 @@ abstract class AppDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_2_3 =
+      object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL(
+            "ALTER TABLE store_settings ADD COLUMN promoBannerTitle TEXT NOT NULL DEFAULT 'আজকে ২০ টাকার ধনেপাতা ফ্রী'"
+          )
+          db.execSQL(
+            "ALTER TABLE store_settings ADD COLUMN promoBannerSubtitle TEXT NOT NULL DEFAULT '২৯৯ টাকার অর্ডার করলে'"
+          )
+          db.execSQL(
+            "ALTER TABLE store_settings ADD COLUMN promoBannerEnabled INTEGER NOT NULL DEFAULT 1"
+          )
+        }
+      }
+
     fun getInstance(context: Context): AppDatabase {
       return INSTANCE
         ?: synchronized(this) {
@@ -55,7 +70,7 @@ abstract class AppDatabase : RoomDatabase() {
                 AppDatabase::class.java,
                 "ghorer_bazar_db",
               )
-              .addMigrations(MIGRATION_1_2)
+              .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
               .build()
           INSTANCE = instance
           instance

@@ -133,6 +133,9 @@ data class StoreSettingsEntity(
   val upiId: String = "",
   val upiPayeeName: String = "Ghorer Bazar",
   val qrCodeImagePath: String = "",
+  val promoBannerTitle: String = "আজকে ২০ টাকার ধনেপাতা ফ্রী",
+  val promoBannerSubtitle: String = "২৯৯ টাকার অর্ডার করলে",
+  val promoBannerEnabled: Boolean = true,
 )
 
 enum class OrderStatus(val code: String, val labelBn: String, val labelEn: String) {
@@ -174,10 +177,15 @@ enum class PaymentStatus(val code: String, val labelBn: String, val labelEn: Str
 }
 
 object StoreCategories {
+  val homeCategories: List<String> =
+    listOf("সব পণ্য", "আলু", "সবজি", "শাক", "ফল", "অন্যান্য")
+
   val all: List<String> =
     listOf(
-      "শাকসবজি",
-      "ফলমূল",
+      "আলু",
+      "সবজি",
+      "শাক",
+      "ফল",
       "চাল ও ডাল",
       "তেল ও মসলা",
       "দুগ্ধজাত ও ডিম",
@@ -186,6 +194,19 @@ object StoreCategories {
       "গৃহস্থালী সামগ্রী",
       "অন্যান্য",
     )
+
+  fun matchesHomeCategory(product: ProductEntity, selectedCategory: String): Boolean {
+    return when (selectedCategory) {
+      "সব পণ্য", "সব" -> true
+      "আলু" -> product.category == "আলু" || product.name.contains("আলু", ignoreCase = true)
+      "সবজি" -> product.category == "সবজি" || product.category == "শাকসবজি"
+      "শাক" -> product.category == "শাক"
+      "ফল" -> product.category == "ফল" || product.category == "ফলমূল"
+      "অন্যান্য" ->
+        product.category !in listOf("আলু", "সবজি", "শাকসবজি", "শাক", "ফল", "ফলমূল")
+      else -> product.category == selectedCategory
+    }
+  }
 
   val units: List<String> = listOf("কেজি", "গ্রাম", "লিটার", "মিলি", "পিস", "প্যাকেট", "ডজন")
 }

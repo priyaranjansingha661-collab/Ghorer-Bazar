@@ -302,4 +302,46 @@ class ExampleRobolectricTest {
     assertEquals(PaymentStatus.PAID.code, verifiedOrder.paymentStatus)
     assertNotNull(verifiedOrder.paymentVerifiedAt)
   }
+
+  @Test
+  fun `admin can customize promotional banner and home categories filter products accurately`() =
+    runTest {
+      // Default banner values
+      val initialSettings = repo.storeSettings.first()
+      assertEquals("আজকে ২০ টাকার ধনেপাতা ফ্রী", initialSettings.promoBannerTitle)
+      assertEquals("২৯৯ টাকার অর্ডার করলে", initialSettings.promoBannerSubtitle)
+      assertTrue(initialSettings.promoBannerEnabled)
+
+      // Customer cannot edit promotional banner
+      assertTrue(repo.loginWithGoogle("ক্রেতা", "buyer@gmail.com").isSuccess)
+      val forbiddenBanner = repo.savePromoBannerSettings("Hacked", "Free", true)
+      assertTrue(forbiddenBanner.isFailure)
+      assertTrue(forbiddenBanner.exceptionOrNull() is SecurityException)
+
+      // Authorized owner can edit promotional banner and add products in home categories
+      repo.logout()
+      assertTrue(repo.loginWithGoogle("Owner", ownerEmail).isSuccess)
+      assertTrue(
+        repo.savePromoBannerSettings(
+          title = "সকল শাকসবজিতে ১০% ছাড়",
+          subtitle = "৩৯৯ টাকার অর্ডার করলে",
+          enabled = true,
+        ).isSuccess
+      )
+      val updatedSettings = repo.storeSettings.first()
+      assertEquals("সকল শাকসবজিতে ১০% ছাড়", updatedSettings.promoBannerTitle)
+      assertEquals("৩৯৯ টাকার অর্ডার করলে", updatedSettings.promoBannerSubtitle)
+
+      assertTrue(repo.saveProduct(null, "জ্যোতি আলু", "আলু", "১ কেজি", 20.0, 28.0, 30, 5, "", "").isSuccess)
+      assertTrue(repo.saveProduct(null, "পালং শাক", "শাক", "৫০০ গ্রাম", 12.0, 20.0, 15, 5, "", "").isSuccess)
+      assertTrue(repo.saveProduct(null, "পাকা আম", "ফল", "১ কেজি", 80.0, 110.0, 10, 3, "", "").isSuccess)
+      assertTrue(repo.saveProduct(null, "মিনিকেট চাল", "চাল ও ডাল", "১ কেজি", 50.0, 62.0, 25, 5, "", "").isSuccess)
+
+      val products = repo.allProducts.first()
+      assertEquals(4, products.count { com.example.data.local.StoreCategories.matchesHomeCategory(it, "সব পণ্য") })
+      assertEquals(1, products.count { com.example.data.local.StoreCategories.matchesHomeCategory(it, "আলু") })
+      assertEquals(1, products.count { com.example.data.local.StoreCategories.matchesHomeCategory(it, "শাক") })
+      assertEquals(1, products.count { com.example.data.local.StoreCategories.matchesHomeCategory(it, "ফল") })
+      assertEquals(1, products.count { com.example.data.local.StoreCategories.matchesHomeCategory(it, "অন্যান্য") })
+    }
 }

@@ -359,6 +359,9 @@ fun AdminShell(viewModel: StoreViewModel) {
                     onSavePaymentSettings = { upiId, payeeName, qrPath ->
                       viewModel.savePaymentSettings(upiId, payeeName, qrPath)
                     },
+                    onSavePromoBanner = { title, subtitle, enabled ->
+                      viewModel.savePromoBannerSettings(title, subtitle, enabled)
+                    },
                     onSaveSettings = { viewModel.saveStoreSettings(it) },
                     onChangePassword = { curr, newP, onDone ->
                       viewModel.changeAdminPassword(curr, newP, onDone)

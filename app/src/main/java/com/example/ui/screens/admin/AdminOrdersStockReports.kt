@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.LocalShipping
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
@@ -59,6 +60,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1015,10 +1017,15 @@ fun AdminSettingsScreen(
   hasPassword: Boolean,
   onImportQrImage: suspend (android.net.Uri) -> Result<String>,
   onSavePaymentSettings: (upiId: String, upiPayeeName: String, qrCodeImagePath: String) -> Unit,
+  onSavePromoBanner: (title: String, subtitle: String, enabled: Boolean) -> Unit,
   onSaveSettings: (StoreSettingsEntity) -> Unit,
   onChangePassword: (current: String, newPass: String, onSuccess: () -> Unit) -> Unit,
 ) {
   val scope = rememberCoroutineScope()
+  var promoTitle by rememberSaveable(settings.promoBannerTitle) { mutableStateOf(settings.promoBannerTitle) }
+  var promoSubtitle by rememberSaveable(settings.promoBannerSubtitle) { mutableStateOf(settings.promoBannerSubtitle) }
+  var promoEnabled by rememberSaveable(settings.promoBannerEnabled) { mutableStateOf(settings.promoBannerEnabled) }
+
   var upiId by rememberSaveable(settings.upiId) { mutableStateOf(settings.upiId) }
   var upiPayeeName by rememberSaveable(settings.upiPayeeName) { mutableStateOf(settings.upiPayeeName) }
   var qrImagePath by rememberSaveable(settings.qrCodeImagePath) { mutableStateOf(settings.qrCodeImagePath) }
@@ -1061,6 +1068,69 @@ fun AdminSettingsScreen(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
+    // Promotional Offer Banner Card
+    Card(
+      shape = RoundedCornerShape(18.dp),
+      colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    ) {
+      Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+              imageVector = Icons.Rounded.LocalOffer,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp),
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = "অফার ব্যানার সেটিংস",
+              style = MaterialTheme.typography.titleMedium,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+          Switch(
+            checked = promoEnabled,
+            onCheckedChange = { promoEnabled = it },
+          )
+        }
+        Text(
+          text = "ক্রেতাদের হোম পেজের ক্যাটাগরির নিচে সবুজ অফার ব্যানার পরিবর্তন করুন।",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+          value = promoTitle,
+          onValueChange = { promoTitle = it },
+          label = { Text("অফার শিরোনাম") },
+          placeholder = { Text("যেমন: আজকে ২০ টাকার ধনেপাতা ফ্রী") },
+          singleLine = true,
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.fillMaxWidth().testTag("admin_promo_title_input"),
+        )
+        OutlinedTextField(
+          value = promoSubtitle,
+          onValueChange = { promoSubtitle = it },
+          label = { Text("শর্ত / উপ-শিরোনাম") },
+          placeholder = { Text("যেমন: ২৯৯ টাকার অর্ডার করলে") },
+          singleLine = true,
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.fillMaxWidth().testTag("admin_promo_subtitle_input"),
+        )
+        Button(
+          onClick = { onSavePromoBanner(promoTitle, promoSubtitle, promoEnabled) },
+          shape = RoundedCornerShape(12.dp),
+          modifier = Modifier.fillMaxWidth().testTag("save_promo_banner_button"),
+        ) {
+          Text("অফার ব্যানার সংরক্ষণ করুন")
+        }
+      }
+    }
+
     // Admin Payment Settings Card (UPI ID + Shop QR Code)
     Card(
       shape = RoundedCornerShape(18.dp),

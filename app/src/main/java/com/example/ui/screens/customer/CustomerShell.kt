@@ -13,13 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
-import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingCart
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -30,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -48,21 +48,21 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.ui.components.BrandHeaderTitle
+import com.example.ui.theme.GreenPrimary
+import com.example.ui.theme.GreenPrimaryContainer
+import com.example.ui.theme.PureWhite
 import com.example.ui.viewmodel.StoreViewModel
 
-enum class CustomerDest(val labelBn: String, val icon: ImageVector) {
-  HOME("হোম", Icons.Rounded.Home),
-  CATEGORIES("ক্যাটাগরি", Icons.Rounded.Category),
-  SEARCH("খুঁজুন", Icons.Rounded.Search),
-  CART("কার্ট", Icons.Rounded.ShoppingCart),
-  ORDERS("অর্ডার", Icons.Rounded.ReceiptLong),
-  ACCOUNT("অ্যাকাউন্ট", Icons.Rounded.AccountCircle),
+enum class CustomerTab(val labelBn: String, val icon: ImageVector) {
+  BAZAR("বাজার", Icons.Rounded.Storefront),
+  MY_ORDERS("আমার অর্ডার", Icons.Rounded.ReceiptLong),
+  CONTACT("যোগাযোগ", Icons.Rounded.Call),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,16 +85,18 @@ fun CustomerShell(viewModel: StoreViewModel) {
     }
   }
 
-  var currentDest by rememberSaveable { mutableStateOf(CustomerDest.HOME) }
-  var selectedCategory by rememberSaveable { mutableStateOf("সব") }
+  var currentTab by rememberSaveable { mutableStateOf(CustomerTab.BAZAR) }
+  var selectedCategory by rememberSaveable { mutableStateOf("সব পণ্য") }
+  var searchQuery by rememberSaveable { mutableStateOf("") }
+  var isViewingCart by rememberSaveable { mutableStateOf(false) }
   var isCheckingOut by rememberSaveable { mutableStateOf(false) }
   var confirmedOrderNum by rememberSaveable { mutableStateOf<String?>(null) }
 
-  BackHandler(enabled = isCheckingOut || currentDest != CustomerDest.HOME) {
-    if (isCheckingOut) {
-      isCheckingOut = false
-    } else {
-      currentDest = CustomerDest.HOME
+  BackHandler(enabled = isCheckingOut || isViewingCart || currentTab != CustomerTab.BAZAR) {
+    when {
+      isCheckingOut -> isCheckingOut = false
+      isViewingCart -> isViewingCart = false
+      else -> currentTab = CustomerTab.BAZAR
     }
   }
 
@@ -107,27 +109,36 @@ fun CustomerShell(viewModel: StoreViewModel) {
       if (isExpanded) {
         NavigationRail(modifier = Modifier.fillMaxHeight()) {
           Spacer(modifier = Modifier.height(12.dp))
-          CustomerDest.entries.forEach { dest ->
+          CustomerTab.entries.forEach { tab ->
             NavigationRailItem(
-              selected = currentDest == dest,
+              selected = !isViewingCart && !isCheckingOut && currentTab == tab,
               onClick = {
                 isCheckingOut = false
-                currentDest = dest
+                isViewingCart = false
+                currentTab = tab
               },
-              icon = {
-                BadgedBox(
-                  badge = {
-                    if (dest == CustomerDest.CART && cartCount > 0) {
-                      Badge { Text(cartCount.toString()) }
-                    }
-                  }
-                ) {
-                  Icon(dest.icon, contentDescription = dest.labelBn)
-                }
-              },
-              label = { Text(dest.labelBn) },
+              icon = { Icon(tab.icon, contentDescription = tab.labelBn) },
+              label = { Text(tab.labelBn) },
             )
           }
+          Spacer(modifier = Modifier.weight(1f))
+          NavigationRailItem(
+            selected = isViewingCart || isCheckingOut,
+            onClick = {
+              isCheckingOut = false
+              isViewingCart = true
+            },
+            icon = {
+              BadgedBox(
+                badge = {
+                  if (cartCount > 0) Badge { Text(cartCount.toString()) }
+                }
+              ) {
+                Icon(Icons.Rounded.ShoppingCart, contentDescription = "কার্ট")
+              }
+            },
+            label = { Text("কার্ট") },
+          )
         }
       }
 
@@ -136,76 +147,104 @@ fun CustomerShell(viewModel: StoreViewModel) {
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-          TopAppBar(
-            title = {
-              BrandHeaderTitle(
-                subtitle = if (isCheckingOut) "চেকআউট ও পেমেন্ট" else currentDest.labelBn
-              )
-            },
-            actions = {
-              IconButton(
-                onClick = {
-                  isCheckingOut = false
-                  currentDest = CustomerDest.SEARCH
-                },
-                modifier = Modifier.testTag("top_search_button"),
-              ) {
-                Icon(Icons.Rounded.Search, contentDescription = "পণ্য খুঁজুন")
-              }
-              IconButton(
-                onClick = {
-                  isCheckingOut = false
-                  currentDest = CustomerDest.CART
-                },
-                modifier = Modifier.testTag("top_cart_button"),
-              ) {
-                BadgedBox(
-                  badge = {
-                    if (cartCount > 0) {
-                      Badge { Text(cartCount.toString()) }
-                    }
-                  }
-                ) {
-                  Icon(Icons.Rounded.ShoppingCart, contentDescription = "কার্ট")
-                }
-              }
-            },
-            colors =
-              TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-              ),
-          )
-        },
-        bottomBar = {
-          if (!isExpanded && !isCheckingOut) {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-              val bottomTabs =
-                listOf(
-                  CustomerDest.HOME,
-                  CustomerDest.CATEGORIES,
-                  CustomerDest.CART,
-                  CustomerDest.ORDERS,
-                  CustomerDest.ACCOUNT,
+          if (isCheckingOut || isViewingCart || currentTab != CustomerTab.BAZAR) {
+            TopAppBar(
+              title = {
+                Text(
+                  text =
+                    when {
+                      isCheckingOut -> "চেকআউট ও পেমেন্ট"
+                      isViewingCart -> "আমার শপিং কার্ট"
+                      else -> currentTab.labelBn
+                    },
+                  fontWeight = FontWeight.Bold,
+                  color = PureWhite,
                 )
-              bottomTabs.forEach { dest ->
-                NavigationBarItem(
-                  selected = currentDest == dest,
-                  onClick = {
-                    isCheckingOut = false
-                    currentDest = dest
-                  },
-                  icon = {
+              },
+              navigationIcon = {
+                if (isCheckingOut || isViewingCart) {
+                  IconButton(
+                    onClick = {
+                      if (isCheckingOut) isCheckingOut = false
+                      else isViewingCart = false
+                    }
+                  ) {
+                    Icon(
+                      imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                      contentDescription = "ফিরে যান",
+                      tint = PureWhite,
+                    )
+                  }
+                }
+              },
+              actions = {
+                if (!isViewingCart && !isCheckingOut) {
+                  IconButton(
+                    onClick = { isViewingCart = true },
+                    modifier = Modifier.testTag("top_cart_button"),
+                  ) {
                     BadgedBox(
                       badge = {
-                        if (dest == CustomerDest.CART && cartCount > 0) {
-                          Badge { Text(cartCount.toString()) }
+                        if (cartCount > 0) {
+                          Badge(
+                            containerColor = Color(0xFFFFD54F),
+                            contentColor = Color(0xFF10241A),
+                          ) {
+                            Text(cartCount.toString(), fontWeight = FontWeight.Bold)
+                          }
                         }
                       }
                     ) {
-                      Icon(dest.icon, contentDescription = dest.labelBn)
+                      Icon(
+                        imageVector = Icons.Rounded.ShoppingCart,
+                        contentDescription = "কার্ট",
+                        tint = PureWhite,
+                      )
                     }
+                  }
+                }
+              },
+              colors =
+                TopAppBarDefaults.topAppBarColors(
+                  containerColor = GreenPrimary,
+                  titleContentColor = PureWhite,
+                ),
+            )
+          }
+        },
+        bottomBar = {
+          if (!isExpanded && !isCheckingOut && !isViewingCart) {
+            NavigationBar(
+              containerColor = PureWhite,
+              tonalElevation = 4.dp,
+            ) {
+              CustomerTab.entries.forEach { tab ->
+                val selected = currentTab == tab
+                NavigationBarItem(
+                  selected = selected,
+                  onClick = { currentTab = tab },
+                  icon = {
+                    Icon(
+                      imageVector = tab.icon,
+                      contentDescription = tab.labelBn,
+                    )
                   },
-                  label = { Text(dest.labelBn, maxLines = 1) },
+                  label = {
+                    Text(
+                      text = tab.labelBn,
+                      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                      maxLines = 1,
+                    )
+                  },
+                  colors =
+                    NavigationBarItemDefaults.colors(
+                      selectedIconColor = GreenPrimary,
+                      selectedTextColor = GreenPrimary,
+                      indicatorColor = GreenPrimaryContainer,
+                      unselectedIconColor = Color(0xFF5A6F63),
+                      unselectedTextColor = Color(0xFF5A6F63),
+                    ),
+                  modifier = Modifier.testTag("bottom_tab_${tab.name.lowercase()}"),
                 )
               }
             }
@@ -217,76 +256,67 @@ fun CustomerShell(viewModel: StoreViewModel) {
           contentAlignment = Alignment.TopCenter,
         ) {
           Box(modifier = Modifier.fillMaxSize().widthIn(max = 980.dp)) {
-            if (isCheckingOut) {
-              CustomerCheckoutScreen(
-                cartItems = cartItems,
-                customer = customer,
-                settings = settings,
-                isBusy = isBusy,
-                onShowMessage = { viewModel.postMessage(it) },
-                onPlaceOrder = { name, phone, address, method, ref, onSuccess ->
-                  viewModel.placeOrder(name, phone, address, method, ref, onSuccess)
-                },
-                onBackToCart = { isCheckingOut = false },
-                onOrderSuccess = { orderNum ->
-                  isCheckingOut = false
-                  confirmedOrderNum = orderNum
-                },
-              )
-            } else {
-              when (currentDest) {
-                CustomerDest.HOME ->
-                  CustomerHomeScreen(
-                    products = products,
-                    cartMap = cartMap,
-                    settings = settings,
-                    selectedCategory = selectedCategory,
-                    onSelectCategory = { selectedCategory = it },
-                    onOpenSearch = { currentDest = CustomerDest.SEARCH },
-                    onAdjustCart = { prod, delta -> viewModel.addToCart(prod, delta) },
-                    onOpenCart = { currentDest = CustomerDest.CART },
-                  )
-                CustomerDest.CATEGORIES ->
-                  CustomerCategoriesScreen(
-                    products = products,
-                    onPickCategory = { cat ->
-                      selectedCategory = cat
-                      currentDest = CustomerDest.HOME
-                    },
-                  )
-                CustomerDest.SEARCH ->
-                  CustomerSearchScreen(
-                    products = products,
-                    cartMap = cartMap,
-                    onAdjustCart = { prod, delta -> viewModel.addToCart(prod, delta) },
-                  )
-                CustomerDest.CART ->
-                  CustomerCartScreen(
-                    cartItems = cartItems,
-                    settings = settings,
-                    isBusy = isBusy,
-                    onAdjustCart = { prod, delta -> viewModel.addToCart(prod, delta) },
-                    onRemoveItem = { viewModel.removeCartItem(it) },
-                    onProceedToCheckout = { isCheckingOut = true },
-                    onBrowseShop = { currentDest = CustomerDest.HOME },
-                  )
-                CustomerDest.ORDERS ->
-                  CustomerOrdersScreen(
-                    orders = orders,
-                    onCancelOrder = { viewModel.cancelCustomerOrder(it) },
-                    onBrowseShop = { currentDest = CustomerDest.HOME },
-                  )
-                CustomerDest.ACCOUNT ->
-                  CustomerAccountScreen(
-                    customer = customer,
-                    orderCount = orders.size,
-                    onSaveProfile = { name, phone, address ->
-                      viewModel.updateCustomerProfile(name, phone, address)
-                    },
-                    onGoToOrders = { currentDest = CustomerDest.ORDERS },
-                    onLogout = { viewModel.logout() },
-                  )
-              }
+            when {
+              isCheckingOut ->
+                CustomerCheckoutScreen(
+                  cartItems = cartItems,
+                  customer = customer,
+                  settings = settings,
+                  isBusy = isBusy,
+                  onShowMessage = { viewModel.postMessage(it) },
+                  onPlaceOrder = { name, phone, address, method, ref, onSuccess ->
+                    viewModel.placeOrder(name, phone, address, method, ref, onSuccess)
+                  },
+                  onBackToCart = { isCheckingOut = false },
+                  onOrderSuccess = { orderNum ->
+                    isCheckingOut = false
+                    isViewingCart = false
+                    confirmedOrderNum = orderNum
+                  },
+                )
+              isViewingCart ->
+                CustomerCartScreen(
+                  cartItems = cartItems,
+                  settings = settings,
+                  isBusy = isBusy,
+                  onAdjustCart = { prod, delta -> viewModel.addToCart(prod, delta) },
+                  onRemoveItem = { viewModel.removeCartItem(it) },
+                  onProceedToCheckout = { isCheckingOut = true },
+                  onBrowseShop = {
+                    isViewingCart = false
+                    currentTab = CustomerTab.BAZAR
+                  },
+                )
+              currentTab == CustomerTab.BAZAR ->
+                CustomerHomeScreen(
+                  products = products,
+                  cartMap = cartMap,
+                  cartCount = cartCount,
+                  settings = settings,
+                  selectedCategory = selectedCategory,
+                  searchQuery = searchQuery,
+                  onSelectCategory = { selectedCategory = it },
+                  onSearchQueryChange = { searchQuery = it },
+                  onAdjustCart = { prod, delta -> viewModel.addToCart(prod, delta) },
+                  onOpenCart = { isViewingCart = true },
+                )
+              currentTab == CustomerTab.MY_ORDERS ->
+                CustomerOrdersScreen(
+                  orders = orders,
+                  onCancelOrder = { viewModel.cancelCustomerOrder(it) },
+                  onBrowseShop = { currentTab = CustomerTab.BAZAR },
+                )
+              currentTab == CustomerTab.CONTACT ->
+                CustomerContactScreen(
+                  customer = customer,
+                  settings = settings,
+                  orderCount = orders.size,
+                  onSaveProfile = { name, phone, address ->
+                    viewModel.updateCustomerProfile(name, phone, address)
+                  },
+                  onGoToOrders = { currentTab = CustomerTab.MY_ORDERS },
+                  onLogout = { viewModel.logout() },
+                )
             }
           }
         }
@@ -315,7 +345,7 @@ fun CustomerShell(viewModel: StoreViewModel) {
         Button(
           onClick = {
             confirmedOrderNum = null
-            currentDest = CustomerDest.ORDERS
+            currentTab = CustomerTab.MY_ORDERS
           }
         ) {
           Text("আমার অর্ডার দেখুন")

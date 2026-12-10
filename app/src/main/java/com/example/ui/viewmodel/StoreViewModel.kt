@@ -376,6 +376,15 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun savePromoBannerSettings(title: String, subtitle: String, enabled: Boolean) {
+    viewModelScope.launch {
+      repo
+        .savePromoBannerSettings(title, subtitle, enabled)
+        .onSuccess { _uiMessage.value = "অফার ব্যানার সংরক্ষিত হয়েছে" }
+        .onFailure { _uiMessage.value = it.message ?: "ব্যানার সংরক্ষণ ব্যর্থ" }
+    }
+  }
+
   fun addToCart(product: ProductEntity, delta: Int = 1) {
     viewModelScope.launch {
       repo

@@ -413,6 +413,28 @@ class StoreRepository(
       )
     }
 
+  suspend fun savePromoBannerSettings(
+    title: String,
+    subtitle: String,
+    enabled: Boolean,
+  ): Result<Unit> =
+    runCatching {
+      requireAdminSession()
+      val cleanTitle = title.trim()
+      if (enabled) {
+        require(cleanTitle.isNotBlank()) { "ব্যানার অফারের শিরোনাম লিখুন" }
+      }
+      val existing = settingsDao.getSettings() ?: StoreSettingsEntity()
+      settingsDao.saveSettings(
+        existing.copy(
+          id = 1,
+          promoBannerTitle = cleanTitle.ifBlank { existing.promoBannerTitle },
+          promoBannerSubtitle = subtitle.trim(),
+          promoBannerEnabled = enabled,
+        )
+      )
+    }
+
   // --- Customer Cart & Order Operations ---
 
   suspend fun addToCart(product: ProductEntity, delta: Int = 1): Result<Unit> =
