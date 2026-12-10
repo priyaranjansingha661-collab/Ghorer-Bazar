@@ -1,0 +1,6 @@
+{
+  "name": "ঘরের বাজার",
+  "description": "ঘরের বাজার | Ghorer Bazar — Complete Grocery Shopping & Store Management Android App",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
