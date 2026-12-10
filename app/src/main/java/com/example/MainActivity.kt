@@ -7,17 +7,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.data.security.UserRole
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.data.repository.CloudStoreRepository
+import com.example.data.security.GoogleAuthHelper
+import com.example.data.security.GoogleAuthHelper.authStateFlow
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.PrivateAdminGateScreen
 import com.example.ui.screens.admin.AdminShell
 import com.example.ui.screens.customer.CustomerShell
 import com.example.ui.theme.GhorerBazarTheme
 import com.example.ui.viewmodel.StoreViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 class MainActivity : ComponentActivity() {
   private var privateAdminRequested by mutableStateOf(false)
@@ -28,66 +36,89 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     setContent {
       GhorerBazarTheme {
-        val viewModel: StoreViewModel = viewModel()
-        val session by viewModel.session.collectAsStateWithLifecycle()
-        val hasAdminAccount by viewModel.hasAdminAccount.collectAsStateWithLifecycle()
-        val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
-        val uiMessage by viewModel.uiMessage.collectAsStateWithLifecycle()
+        val currentUser by Firebase.auth.authStateFlow().collectAsStateWithLifecycle(
+          initialValue = Firebase.auth.currentUser
+        )
+        var authMessage by remember { mutableStateOf<String?>(null) }
 
-        val isAuthorizedAdmin =
-          session.role == UserRole.ADMIN &&
-            session.userId.equals(
-              com.example.data.repository.StoreRepository.AUTHORIZED_OWNER_EMAIL,
-              ignoreCase = true,
-            )
+        LaunchedEffect(Unit) {
+          GoogleAuthHelper.attemptSilentGoogleSignIn(this@MainActivity)
+        }
 
-        // Ensure logging in as Admin clears any pending private route flag
-        LaunchedEffect(isAuthorizedAdmin) {
-          if (isAuthorizedAdmin) {
+        val user = currentUser
+        val isAuthorizedOwner = GoogleAuthHelper.isAuthorizedOwner(user)
+
+        LaunchedEffect(isAuthorizedOwner) {
+          if (isAuthorizedOwner) {
             privateAdminRequested = false
           }
         }
 
         when {
-          isAuthorizedAdmin -> AdminShell(viewModel = viewModel)
-          privateAdminRequested ->
+          user == null -> {
+            if (privateAdminRequested) {
+              PrivateAdminGateScreen(
+                isCustomerSignedIn = false,
+                uiMessage = authMessage,
+                onClearMessage = { authMessage = null },
+                onShowMessage = { authMessage = it },
+                onBackToCustomerApp = { privateAdminRequested = false },
+              )
+            } else {
+              AuthScreen(
+                uiMessage = authMessage,
+                onClearMessage = { authMessage = null },
+                onShowMessage = { authMessage = it },
+              )
+            }
+          }
+          isAuthorizedOwner -> {
+            key(user.uid) {
+              val storeViewModel: StoreViewModel =
+                viewModel(
+                  key = user.uid,
+                  factory =
+                    viewModelFactory {
+                      initializer {
+                        StoreViewModel(
+                          application = application,
+                          repo = CloudStoreRepository(application),
+                          currentUser = user,
+                        )
+                      }
+                    },
+                )
+              AdminShell(viewModel = storeViewModel)
+            }
+          }
+          privateAdminRequested -> {
             PrivateAdminGateScreen(
-              isCustomerSignedIn = session.role == UserRole.CUSTOMER,
-              hasAdminAccount = hasAdminAccount,
-              isBusy = isBusy,
-              uiMessage = uiMessage,
-              onClearMessage = { viewModel.clearMessage() },
-              onSetupOwnerAdmin = { name, email, pass ->
-                viewModel.setupOwnerAdmin(name, email, pass) {
-                  privateAdminRequested = false
-                }
-              },
-              onLoginAdmin = { email, pass ->
-                viewModel.loginAdmin(email, pass) {
-                  privateAdminRequested = false
-                }
-              },
-              onLoginAdminWithGoogle = { name, email ->
-                viewModel.loginAdminWithGoogle(name, email) {
-                  privateAdminRequested = false
-                }
-              },
+              isCustomerSignedIn = true,
+              uiMessage = authMessage,
+              onClearMessage = { authMessage = null },
+              onShowMessage = { authMessage = it },
               onBackToCustomerApp = { privateAdminRequested = false },
             )
-          session.role == UserRole.CUSTOMER -> CustomerShell(viewModel = viewModel)
-          else ->
-            AuthScreen(
-              isBusy = isBusy,
-              uiMessage = uiMessage,
-              onClearMessage = { viewModel.clearMessage() },
-              onShowMessage = { viewModel.postMessage(it) },
-              onLoginCustomerPhone = { name, phone ->
-                viewModel.loginCustomerWithPhone(name, phone)
-              },
-              onLoginCustomerGoogle = { name, email ->
-                viewModel.loginCustomerWithGoogle(name, email)
-              },
-            )
+          }
+          else -> {
+            key(user.uid) {
+              val storeViewModel: StoreViewModel =
+                viewModel(
+                  key = user.uid,
+                  factory =
+                    viewModelFactory {
+                      initializer {
+                        StoreViewModel(
+                          application = application,
+                          repo = CloudStoreRepository(application),
+                          currentUser = user,
+                        )
+                      }
+                    },
+                )
+              CustomerShell(viewModel = storeViewModel)
+            }
+          }
         }
       }
     }

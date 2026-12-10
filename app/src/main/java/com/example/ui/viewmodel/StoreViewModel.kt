@@ -1,31 +1,29 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.local.AdminAccountEntity
-import com.example.data.local.AppDatabase
-import com.example.data.local.CartItemWithProduct
-import com.example.data.local.CustomerEntity
-import com.example.data.local.OrderStatus
-import com.example.data.local.OrderWithItems
-import com.example.data.local.PaymentMethod
-import com.example.data.local.PaymentStatus
-import com.example.data.local.ProductEntity
-import com.example.data.local.StoreSettingsEntity
-import com.example.data.repository.StoreRepository
+import com.example.data.model.CartItemWithProduct
+import com.example.data.model.CustomerEntity
+import com.example.data.model.OrderStatus
+import com.example.data.model.OrderWithItems
+import com.example.data.model.PaymentMethod
+import com.example.data.model.PaymentStatus
+import com.example.data.model.ProductEntity
+import com.example.data.model.StoreSettingsEntity
+import com.example.data.repository.CloudStoreRepository
+import com.example.data.security.GoogleAuthHelper
 import com.example.data.security.ImageStorageHelper
-import com.example.data.security.SessionPreferences
-import com.example.data.security.SessionState
-import com.example.data.security.UserRole
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -51,67 +49,83 @@ data class CustomerSummary(
   val totalSpent: Double,
 )
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class StoreViewModel(application: Application) : AndroidViewModel(application) {
-  private val db = AppDatabase.getInstance(application)
-  private val sessionPrefs = SessionPreferences(application)
-  private val repo = StoreRepository(db, sessionPrefs)
+class StoreViewModel(
+  application: Application,
+  private val repo: CloudStoreRepository,
+  val currentUser: FirebaseUser,
+) : AndroidViewModel(application) {
 
-  val session: StateFlow<SessionState> =
-    repo.sessionFlow.stateIn(viewModelScope, SharingStarted.Eagerly, SessionState())
+  val uid: String = currentUser.uid
+  val userEmail: String = currentUser.email.orEmpty()
+  val userDisplayName: String =
+    currentUser.displayName?.takeIf { it.isNotBlank() }
+      ?: userEmail.substringBefore("@").ifBlank { "অ্যাডমিন" }
+  val isAuthorizedOwner: Boolean = GoogleAuthHelper.isAuthorizedOwner(currentUser)
 
-  val hasAdminAccount: StateFlow<Boolean> =
-    repo.hasAdminAccount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-  val primaryAdmin: StateFlow<AdminAccountEntity?> =
-    repo.primaryAdmin.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+  init {
+    viewModelScope.launch {
+      repo.upsertSignedInUser(currentUser)
+    }
+  }
 
   val allProducts: StateFlow<List<ProductEntity>> =
-    repo.allProducts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-  val allOrders: StateFlow<List<OrderWithItems>> =
-    repo.allOrders.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-  val allCustomers: StateFlow<List<CustomerEntity>> =
-    repo.allCustomers.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    repo
+      .observeProducts()
+      .catch { e ->
+        if (e is CancellationException) throw e
+        emit(emptyList())
+      }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   val storeSettings: StateFlow<StoreSettingsEntity> =
-    repo.storeSettings.stateIn(
-      viewModelScope,
-      SharingStarted.WhileSubscribed(5000),
-      StoreSettingsEntity(),
-    )
+    repo
+      .observeStoreSettings()
+      .catch { e ->
+        if (e is CancellationException) throw e
+        emit(StoreSettingsEntity())
+      }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), StoreSettingsEntity())
+
+  val allOrders: StateFlow<List<OrderWithItems>> =
+    (if (isAuthorizedOwner) repo.observeAllOrders() else flowOf(emptyList()))
+      .catch { e ->
+        if (e is CancellationException) throw e
+        emit(emptyList())
+      }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+  val allCustomers: StateFlow<List<CustomerEntity>> =
+    (if (isAuthorizedOwner) repo.observeAllCustomers() else flowOf(emptyList()))
+      .catch { e ->
+        if (e is CancellationException) throw e
+        emit(emptyList())
+      }
+      .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   val currentCustomer: StateFlow<CustomerEntity?> =
-    session
-      .flatMapLatest { s ->
-        if (s.role == UserRole.CUSTOMER && s.userId.isNotBlank()) {
-          repo.observeCustomer(s.userId)
-        } else {
-          flowOf(null)
-        }
+    repo
+      .observeCustomer(uid)
+      .catch { e ->
+        if (e is CancellationException) throw e
+        emit(null)
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
   val customerCart: StateFlow<List<CartItemWithProduct>> =
-    session
-      .flatMapLatest { s ->
-        if (s.role == UserRole.CUSTOMER && s.userId.isNotBlank()) {
-          repo.observeCart(s.userId)
-        } else {
-          flowOf(emptyList())
-        }
+    repo
+      .observeCart(uid)
+      .catch { e ->
+        if (e is CancellationException) throw e
+        emit(emptyList())
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   val customerOrders: StateFlow<List<OrderWithItems>> =
-    session
-      .flatMapLatest { s ->
-        if (s.role == UserRole.CUSTOMER && s.userId.isNotBlank()) {
-          repo.observeCustomerOrders(s.userId)
-        } else {
-          flowOf(emptyList())
-        }
+    repo
+      .observeCustomerOrders(uid)
+      .catch { e ->
+        if (e is CancellationException) throw e
+        emit(emptyList())
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -143,15 +157,17 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
   val customerSummaries: StateFlow<List<CustomerSummary>> =
     combine(allCustomers, allOrders) { customers, orders ->
       val ordersByCustomer = orders.groupBy { it.order.customerId }
-      customers.map { cust ->
-        val custOrders = ordersByCustomer[cust.id].orEmpty()
-        val nonCancelled = custOrders.filter { it.order.status != OrderStatus.CANCELLED.code }
-        CustomerSummary(
-          customer = cust,
-          orderCount = custOrders.size,
-          totalSpent = nonCancelled.sumOf { it.order.totalAmount },
-        )
-      }
+      customers
+        .filter { !it.email.equals(GoogleAuthHelper.AUTHORIZED_OWNER_EMAIL, ignoreCase = true) }
+        .map { cust ->
+          val custOrders = ordersByCustomer[cust.id].orEmpty()
+          val nonCancelled = custOrders.filter { it.order.status != OrderStatus.CANCELLED.code }
+          CustomerSummary(
+            customer = cust,
+            orderCount = custOrders.size,
+            totalSpent = nonCancelled.sumOf { it.order.totalAmount },
+          )
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   val cartItemCount: StateFlow<Int> =
@@ -173,91 +189,10 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     _uiMessage.value = msg
   }
 
-  fun setupOwnerAdmin(name: String, email: String, password: String, onSuccess: () -> Unit) {
+  fun logout(context: Context) {
     viewModelScope.launch {
       _isBusy.value = true
-      repo
-        .setupOwnerAdmin(name, email, password)
-        .onSuccess {
-          _uiMessage.value = "অ্যাডমিন অ্যাকাউন্ট তৈরি হয়েছে এবং লগইন সম্পন্ন!"
-          onSuccess()
-        }
-        .onFailure { _uiMessage.value = it.message ?: "অ্যাডমিন সেটআপ ব্যর্থ হয়েছে" }
-      _isBusy.value = false
-    }
-  }
-
-  fun loginAdmin(email: String, password: String, onSuccess: () -> Unit) {
-    viewModelScope.launch {
-      _isBusy.value = true
-      repo
-        .loginAdmin(email, password)
-        .onSuccess {
-          _uiMessage.value = "অ্যাডমিন প্যানেলে স্বাগতম!"
-          onSuccess()
-        }
-        .onFailure { _uiMessage.value = it.message ?: "লগইন ব্যর্থ হয়েছে" }
-      _isBusy.value = false
-    }
-  }
-
-  fun loginAdminWithGoogle(name: String, email: String, onSuccess: () -> Unit) {
-    viewModelScope.launch {
-      _isBusy.value = true
-      repo
-        .loginAdminWithGoogle(name, email)
-        .onSuccess {
-          _uiMessage.value = "মালিক অ্যাকাউন্ট যাচাই সম্পন্ন! অ্যাডমিন ড্যাশবোর্ডে স্বাগতম"
-          onSuccess()
-        }
-        .onFailure { _uiMessage.value = it.message ?: "অ্যাডমিন লগইন ব্যর্থ হয়েছে" }
-      _isBusy.value = false
-    }
-  }
-
-  fun changeAdminPassword(
-    currentPassword: String,
-    newPassword: String,
-    onSuccess: () -> Unit,
-  ) {
-    viewModelScope.launch {
-      _isBusy.value = true
-      repo
-        .changeAdminPassword(currentPassword, newPassword)
-        .onSuccess {
-          _uiMessage.value = "পাসওয়ার্ড সফলভাবে সংরক্ষণ করা হয়েছে"
-          onSuccess()
-        }
-        .onFailure { _uiMessage.value = it.message ?: "পাসওয়ার্ড পরিবর্তন করা যায়নি" }
-      _isBusy.value = false
-    }
-  }
-
-  fun loginCustomerWithPhone(name: String, phone: String) {
-    viewModelScope.launch {
-      _isBusy.value = true
-      repo
-        .loginCustomerWithPhone(name, phone)
-        .onSuccess { _uiMessage.value = "স্বাগতম! ঘরের বাজারে লগইন সম্পন্ন" }
-        .onFailure { _uiMessage.value = it.message ?: "লগইন ব্যর্থ হয়েছে" }
-      _isBusy.value = false
-    }
-  }
-
-  fun loginCustomerWithGoogle(name: String, email: String) {
-    viewModelScope.launch {
-      _isBusy.value = true
-      repo
-        .loginWithGoogle(name, email)
-        .onSuccess { role ->
-          _uiMessage.value =
-            if (role == UserRole.ADMIN) {
-              "মালিক অ্যাকাউন্ট যাচাই সম্পন্ন! অ্যাডমিন ড্যাশবোর্ডে স্বাগতম"
-            } else {
-              "Google অ্যাকাউন্টে লগইন সম্পন্ন!"
-            }
-        }
-        .onFailure { _uiMessage.value = it.message ?: "লগইন ব্যর্থ হয়েছে" }
+      GoogleAuthHelper.signOut(context)
       _isBusy.value = false
     }
   }
@@ -273,20 +208,14 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun logout() {
-    viewModelScope.launch {
-      repo.logout()
-    }
-  }
-
   suspend fun importPickedImage(uri: Uri): Result<String> =
-    ImageStorageHelper.savePickedImageToInternalStorage(getApplication(), uri, "product_images")
+    ImageStorageHelper.encodePickedImageAsDataUri(getApplication(), uri)
 
   suspend fun importQrImage(uri: Uri): Result<String> =
-    ImageStorageHelper.savePickedImageToInternalStorage(getApplication(), uri, "payment_qr")
+    ImageStorageHelper.encodePickedImageAsDataUri(getApplication(), uri)
 
   fun saveProduct(
-    existingId: Long?,
+    existingId: String?,
     name: String,
     category: String,
     unit: String,
@@ -314,7 +243,8 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
           imagePath = imagePath,
         )
         .onSuccess {
-          _uiMessage.value = if (existingId == null) "নতুন পণ্য যোগ করা হয়েছে" else "পণ্য আপডেট করা হয়েছে"
+          _uiMessage.value =
+            if (existingId.isNullOrBlank()) "নতুন পণ্য যোগ করা হয়েছে" else "পণ্য আপডেট করা হয়েছে"
           onSuccess()
         }
         .onFailure { _uiMessage.value = it.message ?: "পণ্য সংরক্ষণ করা যায়নি" }
@@ -325,13 +255,13 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
   fun deleteProduct(product: ProductEntity) {
     viewModelScope.launch {
       repo
-        .deleteProduct(product)
+        .deleteProduct(product.id)
         .onSuccess { _uiMessage.value = "${product.name} মুছে ফেলা হয়েছে" }
         .onFailure { _uiMessage.value = it.message ?: "পণ্য মোছা যায়নি" }
     }
   }
 
-  fun updateStock(productId: Long, newStock: Int) {
+  fun updateStock(productId: String, newStock: Int) {
     viewModelScope.launch {
       repo
         .updateStock(productId, newStock)
@@ -340,7 +270,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun updateOrderStatus(orderId: Long, newStatus: OrderStatus) {
+  fun updateOrderStatus(orderId: String, newStatus: OrderStatus) {
     viewModelScope.launch {
       repo
         .updateOrderStatus(orderId, newStatus)
@@ -349,7 +279,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun updateOrderPaymentStatus(orderId: Long, newPaymentStatus: PaymentStatus) {
+  fun updateOrderPaymentStatus(orderId: String, newPaymentStatus: PaymentStatus) {
     viewModelScope.launch {
       repo
         .updateOrderPaymentStatus(orderId, newPaymentStatus)
@@ -396,10 +326,10 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun removeCartItem(cartItemId: Long) {
+  fun removeCartItem(productId: String) {
     viewModelScope.launch {
       repo
-        .removeCartItem(cartItemId)
+        .removeCartItem(productId)
         .onFailure { _uiMessage.value = it.message ?: "সরিয়ে ফেলা যায়নি" }
     }
   }
@@ -425,11 +355,11 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun cancelCustomerOrder(orderId: Long) {
+  fun cancelCustomerOrder(orderId: String) {
     viewModelScope.launch {
       repo
         .cancelCustomerOrder(orderId)
-        .onSuccess { _uiMessage.value = "অর্ডার বাতিল করা হয়েছে এবং স্টক ফিরিয়ে আনা হয়েছে" }
+        .onSuccess { _uiMessage.value = "অর্ডার বাতিল করা হয়েছে" }
         .onFailure { _uiMessage.value = it.message ?: "অর্ডার বাতিল করা যায়নি" }
     }
   }

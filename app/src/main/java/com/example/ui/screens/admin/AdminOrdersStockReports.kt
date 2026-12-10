@@ -79,14 +79,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.data.local.OrderStatus
-import com.example.data.local.OrderWithItems
-import com.example.data.local.PaymentMethod
-import com.example.data.local.PaymentStatus
-import com.example.data.local.ProductEntity
-import com.example.data.local.StoreSettingsEntity
+import com.example.data.model.OrderStatus
+import com.example.data.model.OrderWithItems
+import com.example.data.model.PaymentMethod
+import com.example.data.model.PaymentStatus
+import com.example.data.model.ProductEntity
+import com.example.data.model.StoreSettingsEntity
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.OrderStatusPill
 import com.example.ui.components.PaymentMethodBadge
@@ -111,8 +110,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun AdminOrdersScreen(
   orders: List<OrderWithItems>,
-  onUpdateStatus: (orderId: Long, newStatus: OrderStatus) -> Unit,
-  onUpdatePaymentStatus: (orderId: Long, newPaymentStatus: PaymentStatus) -> Unit,
+  onUpdateStatus: (orderId: String, newStatus: OrderStatus) -> Unit,
+  onUpdatePaymentStatus: (orderId: String, newPaymentStatus: PaymentStatus) -> Unit,
 ) {
   var selectedStatus by rememberSaveable { mutableStateOf<String>("ALL") }
   val filteredOrders =
@@ -417,7 +416,7 @@ fun AdminOrdersScreen(
 @Composable
 fun AdminPaymentsScreen(
   orders: List<OrderWithItems>,
-  onUpdatePaymentStatus: (orderId: Long, newPaymentStatus: PaymentStatus) -> Unit,
+  onUpdatePaymentStatus: (orderId: String, newPaymentStatus: PaymentStatus) -> Unit,
 ) {
   var selectedPayStatus by rememberSaveable { mutableStateOf("ALL") }
 
@@ -643,7 +642,7 @@ fun AdminPaymentsScreen(
 @Composable
 fun AdminStockScreen(
   products: List<ProductEntity>,
-  onUpdateStock: (productId: Long, newStock: Int) -> Unit,
+  onUpdateStock: (productId: String, newStock: Int) -> Unit,
 ) {
   var editingProduct by remember { mutableStateOf<ProductEntity?>(null) }
   var filterLowOnly by rememberSaveable { mutableStateOf(false) }
@@ -822,7 +821,7 @@ fun AdminCustomersScreen(customerSummaries: List<CustomerSummary>) {
     Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
       EmptyStateCard(
         title = "কোনো ক্রেতা এখনো নিবন্ধিত হননি",
-        subtitle = "ক্রেতারা মোবাইল OTP বা Google দিয়ে লগইন করলে এখানে তাদের তথ্য দেখা যাবে।",
+        subtitle = "ক্রেতারা Google অ্যাকাউন্ট দিয়ে লগইন করলে এখানে তাদের তথ্য দেখা যাবে।",
       )
     }
   } else {
@@ -1014,12 +1013,10 @@ private fun ReportBarRow(label: String, count: Int, total: Int, barColor: Color)
 fun AdminSettingsScreen(
   settings: StoreSettingsEntity,
   adminEmail: String,
-  hasPassword: Boolean,
   onImportQrImage: suspend (android.net.Uri) -> Result<String>,
   onSavePaymentSettings: (upiId: String, upiPayeeName: String, qrCodeImagePath: String) -> Unit,
   onSavePromoBanner: (title: String, subtitle: String, enabled: Boolean) -> Unit,
   onSaveSettings: (StoreSettingsEntity) -> Unit,
-  onChangePassword: (current: String, newPass: String, onSuccess: () -> Unit) -> Unit,
 ) {
   val scope = rememberCoroutineScope()
   var promoTitle by rememberSaveable(settings.promoBannerTitle) { mutableStateOf(settings.promoBannerTitle) }
@@ -1059,10 +1056,6 @@ fun AdminSettingsScreen(
   var lowThreshold by rememberSaveable(settings.defaultLowStockThreshold) {
     mutableStateOf(settings.defaultLowStockThreshold.toString())
   }
-
-  var currentPass by remember { mutableStateOf("") }
-  var newPass by remember { mutableStateOf("") }
-  var passError by remember { mutableStateOf<String?>(null) }
 
   Column(
     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -1339,66 +1332,28 @@ fun AdminSettingsScreen(
       shape = RoundedCornerShape(18.dp),
       colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-      Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-          text = if (hasPassword) "অ্যাডমিন পাসওয়ার্ড পরিবর্তন" else "ব্যাকআপ পাসওয়ার্ড সেট করুন",
+          text = "ক্লাউড সিঙ্ক ও নিরাপত্তা",
           style = MaterialTheme.typography.titleMedium,
           fontWeight = FontWeight.Bold,
         )
         Text(
-          text = "প্রাইভেট অ্যাডমিন রুট: ghorerbazar://private-admin (শুধুমাত্র অনুমোদিত মালিকের জন্য)",
+          text = "অনুমোদিত মালিক ইমেইল: $adminEmail",
+          style = MaterialTheme.typography.bodySmall,
+          fontWeight = FontWeight.SemiBold,
+          color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+          text = "আপনার সব পণ্য, ছবি, দাম, স্টক এবং অফার রিয়েল-টাইম ক্লাউড ডেটাবেসে সিঙ্ক হয়। অ্যাপ শেয়ার করলে আপনার বন্ধুরা তাদের Google অ্যাকাউন্ট দিয়ে লগইন করে সরাসরি এই পণ্যগুলো দেখতে পাবেন।",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (hasPassword) {
-          OutlinedTextField(
-            value = currentPass,
-            onValueChange = {
-              currentPass = it
-              passError = null
-            },
-            label = { Text("বর্তমান পাসওয়ার্ড") },
-            leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-          )
-        }
-        OutlinedTextField(
-          value = newPass,
-          onValueChange = {
-            newPass = it
-            passError = null
-          },
-          label = { Text("নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)") },
-          leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
-          visualTransformation = PasswordVisualTransformation(),
-          singleLine = true,
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.fillMaxWidth(),
+        Text(
+          text = "প্রাইভেট অ্যাডমিন রুট: ghorerbazar://private-admin",
+          style = MaterialTheme.typography.labelSmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (!passError.isNullOrBlank()) {
-          Text(passError.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-        OutlinedButton(
-          onClick = {
-            if ((hasPassword && currentPass.isBlank()) || newPass.length < 6) {
-              passError =
-                if (hasPassword) "বর্তমান পাসওয়ার্ড ও কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন"
-                else "কমপক্ষে ৬ অক্ষরের নতুন পাসওয়ার্ড দিন"
-            } else {
-              onChangePassword(currentPass, newPass) {
-                currentPass = ""
-                newPass = ""
-              }
-            }
-          },
-          shape = RoundedCornerShape(12.dp),
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          Text(if (hasPassword) "পাসওয়ার্ড আপডেট করুন" else "পাসওয়ার্ড সংরক্ষণ করুন")
-        }
       }
     }
   }

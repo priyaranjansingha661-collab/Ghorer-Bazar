@@ -81,10 +81,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.data.local.OrderStatus
-import com.example.data.local.OrderWithItems
-import com.example.data.local.ProductEntity
-import com.example.data.local.StoreCategories
+import com.example.data.model.OrderStatus
+import com.example.data.model.OrderWithItems
+import com.example.data.model.ProductEntity
+import com.example.data.model.StoreCategories
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.OrderStatusPill
 import com.example.ui.components.ProductThumbnail
@@ -573,7 +573,7 @@ fun AddEditProductScreen(
   isBusy: Boolean,
   onImportImage: suspend (android.net.Uri) -> Result<String>,
   onSaveProduct: (
-    existingId: Long?,
+    existingId: String?,
     name: String,
     category: String,
     unit: String,

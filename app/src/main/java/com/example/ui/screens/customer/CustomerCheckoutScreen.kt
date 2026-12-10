@@ -62,10 +62,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.data.local.CartItemWithProduct
-import com.example.data.local.CustomerEntity
-import com.example.data.local.PaymentMethod
-import com.example.data.local.StoreSettingsEntity
+import com.example.data.model.CartItemWithProduct
+import com.example.data.model.CustomerEntity
+import com.example.data.model.PaymentMethod
+import com.example.data.model.StoreSettingsEntity
 import com.example.ui.components.ProductThumbnail
 import com.example.ui.theme.GreenPrimary
 import com.example.ui.theme.StatusInfoBg

@@ -86,15 +86,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.data.local.CartItemWithProduct
-import com.example.data.local.CustomerEntity
-import com.example.data.local.OrderStatus
-import com.example.data.local.OrderWithItems
-import com.example.data.local.PaymentMethod
-import com.example.data.local.PaymentStatus
-import com.example.data.local.ProductEntity
-import com.example.data.local.StoreCategories
-import com.example.data.local.StoreSettingsEntity
+import com.example.data.model.CartItemWithProduct
+import com.example.data.model.CustomerEntity
+import com.example.data.model.OrderStatus
+import com.example.data.model.OrderWithItems
+import com.example.data.model.PaymentMethod
+import com.example.data.model.PaymentStatus
+import com.example.data.model.ProductEntity
+import com.example.data.model.StoreCategories
+import com.example.data.model.StoreSettingsEntity
 import com.example.ui.components.EmptyStateCard
 import com.example.ui.components.OrderStatusPill
 import com.example.ui.components.PaymentMethodBadge
@@ -130,7 +130,7 @@ private val HomeCategoryItems =
 @Composable
 fun CustomerHomeScreen(
   products: List<ProductEntity>,
-  cartMap: Map<Long, Int>,
+  cartMap: Map<String, Int>,
   cartCount: Int,
   settings: StoreSettingsEntity,
   selectedCategory: String,
@@ -793,7 +793,7 @@ fun CustomerCartScreen(
   settings: StoreSettingsEntity,
   isBusy: Boolean,
   onAdjustCart: (ProductEntity, Int) -> Unit,
-  onRemoveItem: (Long) -> Unit,
+  onRemoveItem: (String) -> Unit,
   onProceedToCheckout: () -> Unit,
   onBrowseShop: () -> Unit,
 ) {
@@ -859,7 +859,7 @@ fun CustomerCartScreen(
               ) {
                 Icon(Icons.Rounded.Add, contentDescription = "বাড়ান", tint = MaterialTheme.colorScheme.primary)
               }
-              IconButton(onClick = { onRemoveItem(entry.cartItem.id) }) {
+              IconButton(onClick = { onRemoveItem(prod.id) }) {
                 Icon(Icons.Rounded.Delete, contentDescription = "সরান", tint = MaterialTheme.colorScheme.error)
               }
             }
@@ -915,7 +915,7 @@ fun CustomerCartScreen(
 @Composable
 fun CustomerOrdersScreen(
   orders: List<OrderWithItems>,
-  onCancelOrder: (Long) -> Unit,
+  onCancelOrder: (String) -> Unit,
   onBrowseShop: () -> Unit,
   isGuest: Boolean = false,
   onRequireLogin: () -> Unit = {},
@@ -924,7 +924,7 @@ fun CustomerOrdersScreen(
     Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
       EmptyStateCard(
         title = "আপনার অর্ডার দেখতে লগইন করুন",
-        subtitle = "মোবাইল OTP বা Google অ্যাকাউন্ট দিয়ে লগইন করলে আপনার সব অর্ডার ও লাইভ ডেলিভারি স্ট্যাটাস দেখতে পাবেন।",
+        subtitle = "Google অ্যাকাউন্ট দিয়ে লগইন করলে আপনার সব অর্ডার ও লাইভ ডেলিভারি স্ট্যাটাস দেখতে পাবেন।",
         actionLabel = "লগইন করুন",
         onAction = onRequireLogin,
       )
@@ -1212,9 +1212,7 @@ fun CustomerContactScreen(
         Column(modifier = Modifier.weight(1f)) {
           Text(customer?.name ?: "ক্রেতা", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
           Text(
-            text =
-              if (customer?.authMethod == "GOOGLE") "Google অ্যাকাউন্ট (${customer.email})"
-              else "মোবাইল OTP (+91 ${customer?.phone.orEmpty()})",
+            text = "Google অ্যাকাউন্ট (${customer?.email.orEmpty()})",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )

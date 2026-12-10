@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,10 +31,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -45,9 +50,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
-import com.example.data.local.OrderStatus
-import com.example.data.local.PaymentMethod
-import com.example.data.local.PaymentStatus
+import com.example.data.model.OrderStatus
+import com.example.data.model.PaymentMethod
+import com.example.data.model.PaymentStatus
 import com.example.ui.theme.StatusDangerBg
 import com.example.ui.theme.StatusDangerText
 import com.example.ui.theme.StatusInfoBg
@@ -109,36 +114,67 @@ fun ProductThumbnail(
   contentScale: ContentScale = ContentScale.Crop,
 ) {
   val sizedModifier = if (size != null) modifier.size(size) else modifier
+  val decodedBitmap: ImageBitmap? =
+    remember(imagePath) {
+      if (imagePath.startsWith("data:image/")) {
+        runCatching {
+          val base64Part = imagePath.substringAfter("base64,", "")
+          if (base64Part.isBlank()) null
+          else {
+            val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+          }
+        }.getOrNull()
+      } else {
+        null
+      }
+    }
+
   Surface(
     modifier = sizedModifier.clip(RoundedCornerShape(cornerRadius)),
     shape = RoundedCornerShape(cornerRadius),
     color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
   ) {
-    if (imagePath.isNotBlank()) {
-      val modelData: Any =
-        if (imagePath.startsWith("http://") || imagePath.startsWith("https://") || imagePath.startsWith("content://")) {
-          imagePath
-        } else {
-          File(imagePath)
-        }
-      AsyncImage(
-        model =
-          ImageRequest.Builder(LocalContext.current)
-            .data(modelData)
-            .crossfade(true)
-            .build(),
-        contentDescription = contentDescription,
-        contentScale = contentScale,
-        modifier = Modifier.fillMaxSize(),
-      )
-    } else {
-      Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-        Icon(
-          imageVector = Icons.Rounded.ShoppingBasket,
+    when {
+      decodedBitmap != null -> {
+        Image(
+          bitmap = decodedBitmap,
           contentDescription = contentDescription,
-          tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-          modifier = Modifier.size(32.dp),
+          contentScale = contentScale,
+          modifier = Modifier.fillMaxSize(),
         )
+      }
+      imagePath.isNotBlank() && !imagePath.startsWith("data:image/") -> {
+        val modelData: Any =
+          if (
+            imagePath.startsWith("http://") ||
+              imagePath.startsWith("https://") ||
+              imagePath.startsWith("content://")
+          ) {
+            imagePath
+          } else {
+            File(imagePath)
+          }
+        AsyncImage(
+          model =
+            ImageRequest.Builder(LocalContext.current)
+              .data(modelData)
+              .crossfade(true)
+              .build(),
+          contentDescription = contentDescription,
+          contentScale = contentScale,
+          modifier = Modifier.fillMaxSize(),
+        )
+      }
+      else -> {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+          Icon(
+            imageVector = Icons.Rounded.ShoppingBasket,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            modifier = Modifier.size(32.dp),
+          )
+        }
       }
     }
   }
@@ -151,7 +187,8 @@ fun OrderStatusPill(status: OrderStatus, modifier: Modifier = Modifier) {
       OrderStatus.PENDING -> StatusWarningBg to StatusWarningText
       OrderStatus.ACCEPTED -> StatusInfoBg to StatusInfoText
       OrderStatus.PROCESSING -> StatusInfoBg to StatusInfoText
-      OrderStatus.SHIPPED -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
+      OrderStatus.SHIPPED ->
+        MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.primary
       OrderStatus.DELIVERED -> StatusSuccessBg to StatusSuccessText
       OrderStatus.CANCELLED -> StatusDangerBg to StatusDangerText
     }
@@ -178,7 +215,8 @@ fun PaymentStatusPill(status: PaymentStatus, modifier: Modifier = Modifier) {
       PaymentStatus.PENDING_VERIFICATION -> StatusInfoBg to StatusInfoText
       PaymentStatus.PAID -> StatusSuccessBg to StatusSuccessText
       PaymentStatus.FAILED -> StatusDangerBg to StatusDangerText
-      PaymentStatus.REFUNDED -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+      PaymentStatus.REFUNDED ->
+        MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
     }
   Surface(
     modifier = modifier,
@@ -302,8 +340,7 @@ fun StatMetricCard(
         modifier = Modifier.fillMaxWidth(),
       ) {
         Box(
-          modifier =
-            Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(accentBg),
+          modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(accentBg),
           contentAlignment = Alignment.Center,
         ) {
           Icon(

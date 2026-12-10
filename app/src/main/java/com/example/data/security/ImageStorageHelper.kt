@@ -4,59 +4,80 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
-import java.util.UUID
+import java.io.ByteArrayOutputStream
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 object ImageStorageHelper {
-  suspend fun savePickedImageToInternalStorage(
+  /**
+   * Encodes a picked gallery photo as a compact JPEG Base64 data URI
+   * so product thumbnails and store QR codes sync seamlessly across devices via Firestore.
+   */
+  suspend fun encodePickedImageAsDataUri(
     context: Context,
     uri: Uri,
-    folderName: String = "product_images",
+    maxDimension: Int = 480,
+    maxBytes: Int = 180_000,
   ): Result<String> =
     withContext(Dispatchers.IO) {
       runCatching {
-        val dir = File(context.filesDir, folderName)
-        if (!dir.exists()) dir.mkdirs()
-
         val inputBytes =
           context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("ছবি পড়া সম্ভব হয়নি")
 
-        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(inputBytes, 0, inputBytes.size, options)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(inputBytes, 0, inputBytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+          throw IllegalStateException("ছবির ফরম্যাট সমর্থিত নয়")
+        }
 
-        val maxDim = 900
         var sampleSize = 1
-        while (options.outWidth / sampleSize > maxDim || options.outHeight / sampleSize > maxDim) {
+        while (bounds.outWidth / sampleSize > maxDimension * 2 ||
+          bounds.outHeight / sampleSize > maxDimension * 2
+        ) {
           sampleSize *= 2
         }
 
-        val decodeOptions = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        val bitmap =
-          BitmapFactory.decodeByteArray(inputBytes, 0, inputBytes.size, decodeOptions)
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val decoded =
+          BitmapFactory.decodeByteArray(inputBytes, 0, inputBytes.size, decodeOpts)
             ?: throw IllegalStateException("ছবি ডিকোড করা যায়নি")
 
-        val file = File(dir, "img_${UUID.randomUUID()}.jpg")
-        FileOutputStream(file).use { out ->
-          bitmap.compress(Bitmap.CompressFormat.JPEG, 86, out)
-        }
-        bitmap.recycle()
-        file.absolutePath
-      }
-    }
+        val largest = max(decoded.width, decoded.height)
+        val scaled =
+          if (largest > maxDimension) {
+            val scale = maxDimension.toFloat() / largest.toFloat()
+            val targetW = (decoded.width * scale).roundToInt().coerceAtLeast(1)
+            val targetH = (decoded.height * scale).roundToInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(decoded, targetW, targetH, true).also {
+              if (it !== decoded) decoded.recycle()
+            }
+          } else {
+            decoded
+          }
 
-  fun deleteImageFileIfLocal(path: String) {
-    if (path.isBlank()) return
-    runCatching {
-      val file = File(path)
-      if (file.exists() &&
-        (file.absolutePath.contains("product_images") || file.absolutePath.contains("payment_qr"))
-      ) {
-        file.delete()
+        val baos = ByteArrayOutputStream()
+        var quality = 78
+        var jpegBytes: ByteArray
+        try {
+          do {
+            baos.reset()
+            scaled.compress(Bitmap.CompressFormat.JPEG, quality, baos)
+            jpegBytes = baos.toByteArray()
+            quality -= 12
+          } while (jpegBytes.size > maxBytes && quality >= 30)
+        } finally {
+          scaled.recycle()
+        }
+
+        if (jpegBytes.size > 250_000) {
+          throw IllegalStateException("ছবির আকার অনেক বড়, অনুগ্রহ করে ছোট ছবি বেছে নিন")
+        }
+
+        "data:image/jpeg;base64," + Base64.encodeToString(jpegBytes, Base64.NO_WRAP)
       }
     }
-  }
 }

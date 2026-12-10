@@ -50,12 +50,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.theme.GreenPrimary
-import com.example.ui.theme.GreenPrimaryContainer
 import com.example.ui.theme.PureWhite
 import com.example.ui.viewmodel.StoreViewModel
 
@@ -72,6 +72,7 @@ fun CustomerShell(
   isGuest: Boolean = false,
   onRequireLogin: () -> Unit = {},
 ) {
+  val context = LocalContext.current
   val products by viewModel.allProducts.collectAsStateWithLifecycle()
   val cartItems by viewModel.customerCart.collectAsStateWithLifecycle()
   val orders by viewModel.customerOrders.collectAsStateWithLifecycle()
@@ -336,7 +337,7 @@ fun CustomerShell(
                     viewModel.updateCustomerProfile(name, phone, address)
                   },
                   onGoToOrders = { currentTab = CustomerTab.MY_ORDERS },
-                  onLogout = { viewModel.logout() },
+                  onLogout = { viewModel.logout(context) },
                   isGuest = isGuest,
                   onRequireLogin = onRequireLogin,
                 )

@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Grocery product sold in Ghorer Bazar",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "unit": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "stock": { "type": "integer" },
+        "lowStockThreshold": { "type": "integer" },
+        "description": { "type": "string" },
+        "imagePath": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "category",
+        "unit",
+        "purchasePrice",
+        "sellingPrice",
+        "stock",
+        "lowStockThreshold",
+        "description",
+        "imagePath",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Storewide delivery, UPI/QR payment, and promotional banner settings",
+      "type": "object",
+      "properties": {
+        "storeNameBn": { "type": "string" },
+        "storeNameEn": { "type": "string" },
+        "storePhone": { "type": "string" },
+        "storeAddress": { "type": "string" },
+        "deliveryCharge": { "type": "number" },
+        "freeDeliveryAbove": { "type": "number" },
+        "defaultLowStockThreshold": { "type": "integer" },
+        "upiId": { "type": "string" },
+        "upiPayeeName": { "type": "string" },
+        "qrCodeImagePath": { "type": "string" },
+        "promoBannerTitle": { "type": "string" },
+        "promoBannerSubtitle": { "type": "string" },
+        "promoBannerEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "storeNameBn",
+        "storeNameEn",
+        "storePhone",
+        "storeAddress",
+        "deliveryCharge",
+        "freeDeliveryAbove",
+        "defaultLowStockThreshold",
+        "upiId",
+        "upiPayeeName",
+        "qrCodeImagePath",
+        "promoBannerTitle",
+        "promoBannerSubtitle",
+        "promoBannerEnabled",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated customer profile and default delivery address",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "authMethod": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "name",
+        "phone",
+        "email",
+        "address",
+        "authMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CartItem": {
+      "title": "CartItem",
+      "description": "Item in a customer's shopping cart",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "addedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "quantity", "addedAt", "updatedAt"]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Line item snapshot embedded in an order",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string" },
+        "productName": { "type": "string" },
+        "productUnit": { "type": "string" },
+        "productImagePath": { "type": "string" },
+        "quantity": { "type": "integer" },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" }
+      },
+      "required": [
+        "productId",
+        "productName",
+        "productUnit",
+        "productImagePath",
+        "quantity",
+        "purchasePrice",
+        "sellingPrice"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order with line items and payment verification state",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "deliveryAddress": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/entities/OrderItem" }
+        },
+        "totalAmount": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "totalProfit": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"]
+        },
+        "stockDeducted": { "type": "boolean" },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["COD", "UPI", "QR_CODE"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["PENDING", "PENDING_VERIFICATION", "PAID", "FAILED", "REFUNDED"]
+        },
+        "paymentReference": { "type": "string" },
+        "paymentVerifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "orderNumber",
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "deliveryAddress",
+        "items",
+        "totalAmount",
+        "totalCost",
+        "totalProfit",
+        "status",
+        "stockDeducted",
+        "paymentMethod",
+        "paymentStatus",
+        "paymentReference",
+        "paymentVerifiedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Public grocery catalog readable by authenticated users and editable only by the store owner."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Storewide singleton settings doc ('store') readable by authenticated users and editable only by the store owner."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile documents accessible only to the owning user or the store owner."
+    },
+    "/users/{userId}/cart/{productId}": {
+      "schema": { "$ref": "#/entities/CartItem" },
+      "description": "Customer's private shopping cart items accessible only to the owning user."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders readable and manageable by the store owner or the customer who placed the order."
+    }
+  }
+}

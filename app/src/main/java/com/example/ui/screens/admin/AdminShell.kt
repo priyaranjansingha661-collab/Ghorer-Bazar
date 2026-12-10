@@ -62,11 +62,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.local.ProductEntity
+import com.example.data.model.ProductEntity
 import com.example.ui.components.BrandHeaderTitle
 import com.example.ui.viewmodel.StoreViewModel
 import kotlinx.coroutines.launch
@@ -86,7 +87,9 @@ enum class AdminDest(val labelBn: String, val icon: ImageVector) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdminShell(viewModel: StoreViewModel) {
-  val admin by viewModel.primaryAdmin.collectAsStateWithLifecycle()
+  val context = LocalContext.current
+  val adminName = viewModel.userDisplayName
+  val adminEmail = viewModel.userEmail
   val products by viewModel.allProducts.collectAsStateWithLifecycle()
   val orders by viewModel.allOrders.collectAsStateWithLifecycle()
   val metrics by viewModel.dashboardMetrics.collectAsStateWithLifecycle()
@@ -155,7 +158,7 @@ fun AdminShell(viewModel: StoreViewModel) {
           HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
           NavigationDrawerItem(
             selected = false,
-            onClick = { viewModel.logout() },
+            onClick = { viewModel.logout(context) },
             icon = {
               Icon(
                 Icons.AutoMirrored.Rounded.Logout,
@@ -189,7 +192,7 @@ fun AdminShell(viewModel: StoreViewModel) {
             Spacer(modifier = Modifier.weight(1f))
             NavigationRailItem(
               selected = false,
-              onClick = { viewModel.logout() },
+              onClick = { viewModel.logout(context) },
               icon = { Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "লগআউট") },
               label = { Text("লগআউট") },
             )
@@ -215,7 +218,7 @@ fun AdminShell(viewModel: StoreViewModel) {
               },
               actions = {
                 IconButton(
-                  onClick = { viewModel.logout() },
+                  onClick = { viewModel.logout(context) },
                   modifier = Modifier.testTag("admin_logout_button"),
                 ) {
                   Icon(Icons.AutoMirrored.Rounded.Logout, contentDescription = "লগআউট")
@@ -286,7 +289,7 @@ fun AdminShell(viewModel: StoreViewModel) {
               when (currentDest) {
                 AdminDest.DASHBOARD ->
                   AdminDashboardScreen(
-                    adminName = admin?.name ?: "অ্যাডমিন",
+                    adminName = adminName,
                     metrics = metrics,
                     recentOrders = orders,
                     onNavigateAddProduct = {
@@ -353,8 +356,7 @@ fun AdminShell(viewModel: StoreViewModel) {
                 AdminDest.SETTINGS ->
                   AdminSettingsScreen(
                     settings = settings,
-                    adminEmail = admin?.email ?: "",
-                    hasPassword = !admin?.passwordHash.isNullOrBlank(),
+                    adminEmail = adminEmail,
                     onImportQrImage = { uri -> viewModel.importQrImage(uri) },
                     onSavePaymentSettings = { upiId, payeeName, qrPath ->
                       viewModel.savePaymentSettings(upiId, payeeName, qrPath)
@@ -363,9 +365,6 @@ fun AdminShell(viewModel: StoreViewModel) {
                       viewModel.savePromoBannerSettings(title, subtitle, enabled)
                     },
                     onSaveSettings = { viewModel.saveStoreSettings(it) },
-                    onChangePassword = { curr, newP, onDone ->
-                      viewModel.changeAdminPassword(curr, newP, onDone)
-                    },
                   )
               }
             }
