@@ -1,6 +1,8 @@
 package com.example.data.security
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
@@ -43,12 +45,20 @@ object GoogleAuthHelper {
     awaitClose { removeAuthStateListener(listener) }
   }
 
+  private tailrec fun Context?.findActivity(): Activity? =
+    when (this) {
+      is Activity -> this
+      is ContextWrapper -> baseContext.findActivity()
+      else -> null
+    }
+
   suspend fun signInWithGoogle(activityContext: Context): Result<FirebaseUser> {
     return try {
-      val serverClientId = activityContext.getString(R.string.default_web_client_id)
+      val hostContext = activityContext.findActivity() ?: activityContext
+      val serverClientId = hostContext.getString(R.string.default_web_client_id)
       val option = GetSignInWithGoogleOption.Builder(serverClientId).build()
       val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
-      val result = CredentialManager.create(activityContext).getCredential(activityContext, request)
+      val result = CredentialManager.create(hostContext).getCredential(hostContext, request)
       val credential = result.credential
       if (credential is CustomCredential &&
         credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
@@ -89,7 +99,8 @@ object GoogleAuthHelper {
   suspend fun attemptSilentGoogleSignIn(activityContext: Context): FirebaseUser? {
     if (Firebase.auth.currentUser != null) return Firebase.auth.currentUser
     return try {
-      val serverClientId = activityContext.getString(R.string.default_web_client_id)
+      val hostContext = activityContext.findActivity() ?: return null
+      val serverClientId = hostContext.getString(R.string.default_web_client_id)
       val googleIdOption =
         GetGoogleIdOption.Builder()
           .setFilterByAuthorizedAccounts(true)
@@ -97,7 +108,7 @@ object GoogleAuthHelper {
           .setAutoSelectEnabled(true)
           .build()
       val request = GetCredentialRequest.Builder().addCredentialOption(googleIdOption).build()
-      val result = CredentialManager.create(activityContext).getCredential(activityContext, request)
+      val result = CredentialManager.create(hostContext).getCredential(hostContext, request)
       val credential = result.credential
       if (credential is CustomCredential &&
         credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL

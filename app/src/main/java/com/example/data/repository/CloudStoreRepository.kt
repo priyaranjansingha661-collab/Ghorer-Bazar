@@ -23,7 +23,6 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.MetadataChanges
-import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -64,24 +63,29 @@ class CloudStoreRepository(
 
   // --- Real-time Streams ---
 
-  fun observeProducts(): Flow<List<ProductEntity>> =
+  fun observeProducts(onError: ((Throwable) -> Unit)? = null): Flow<List<ProductEntity>> =
     productsRef
-      .orderBy("createdAt", Query.Direction.DESCENDING)
       .snapshots(MetadataChanges.INCLUDE)
-      .map { snap -> snap.documents.mapNotNull { ProductEntity.fromSnapshot(it) } }
+      .map { snap ->
+        snap.documents
+          .mapNotNull { ProductEntity.fromSnapshot(it) }
+          .sortedByDescending { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
+      }
       .catch { e ->
         if (e is CancellationException) throw e
-        FirestoreErrorHandler.handleFirestoreError(e, OperationType.LIST, "products", auth)
+        val handled = FirestoreErrorHandler.handleFirestoreError(e, OperationType.LIST, "products", auth)
+        onError?.invoke(handled)
         emit(emptyList())
       }
 
-  fun observeStoreSettings(): Flow<StoreSettingsEntity> =
+  fun observeStoreSettings(onError: ((Throwable) -> Unit)? = null): Flow<StoreSettingsEntity> =
     settingsDocRef
       .snapshots(MetadataChanges.INCLUDE)
       .map { doc -> StoreSettingsEntity.fromSnapshot(doc) }
       .catch { e ->
         if (e is CancellationException) throw e
-        FirestoreErrorHandler.handleFirestoreError(e, OperationType.GET, "settings/store", auth)
+        val handled = FirestoreErrorHandler.handleFirestoreError(e, OperationType.GET, "settings/store", auth)
+        onError?.invoke(handled)
         emit(StoreSettingsEntity())
       }
 
@@ -137,9 +141,12 @@ class CloudStoreRepository(
 
   fun observeAllOrders(): Flow<List<OrderWithItems>> =
     ordersRef
-      .orderBy("createdAt", Query.Direction.DESCENDING)
       .snapshots(MetadataChanges.INCLUDE)
-      .map { snap -> snap.documents.mapNotNull { OrderEntity.fromSnapshot(it) } }
+      .map { snap ->
+        snap.documents
+          .mapNotNull { OrderEntity.fromSnapshot(it) }
+          .sortedByDescending { it.order.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
+      }
       .catch { e ->
         if (e is CancellationException) throw e
         FirestoreErrorHandler.handleFirestoreError(e, OperationType.LIST, "orders", auth)
@@ -148,9 +155,12 @@ class CloudStoreRepository(
 
   fun observeAllCustomers(): Flow<List<CustomerEntity>> =
     usersRef
-      .orderBy("createdAt", Query.Direction.DESCENDING)
       .snapshots(MetadataChanges.INCLUDE)
-      .map { snap -> snap.documents.mapNotNull { CustomerEntity.fromSnapshot(it) } }
+      .map { snap ->
+        snap.documents
+          .mapNotNull { CustomerEntity.fromSnapshot(it) }
+          .sortedByDescending { it.createdAt?.toDate()?.time ?: Long.MAX_VALUE }
+      }
       .catch { e ->
         if (e is CancellationException) throw e
         FirestoreErrorHandler.handleFirestoreError(e, OperationType.LIST, "users", auth)

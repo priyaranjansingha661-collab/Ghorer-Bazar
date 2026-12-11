@@ -68,18 +68,35 @@ class StoreViewModel(
     }
   }
 
+  private val _uiMessage = MutableStateFlow<String?>(null)
+  val uiMessage: StateFlow<String?> = _uiMessage.asStateFlow()
+
+  private val _isBusy = MutableStateFlow(false)
+  val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+
   val allProducts: StateFlow<List<ProductEntity>> =
     repo
-      .observeProducts()
+      .observeProducts(
+        onError = { err ->
+          _uiMessage.value = err.message ?: "পণ্য লোড করা যায়নি, ইন্টারনেট সংযোগ পরীক্ষা করুন"
+        }
+      )
       .catch { e ->
         if (e is CancellationException) throw e
+        _uiMessage.value = e.message ?: "পণ্য লোড করা যায়নি"
         emit(emptyList())
       }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
   val storeSettings: StateFlow<StoreSettingsEntity> =
     repo
-      .observeStoreSettings()
+      .observeStoreSettings(
+        onError = { err ->
+          if (_uiMessage.value == null) {
+            _uiMessage.value = err.message ?: "স্টোর তথ্য লোড করা যায়নি"
+          }
+        }
+      )
       .catch { e ->
         if (e is CancellationException) throw e
         emit(StoreSettingsEntity())
@@ -174,12 +191,6 @@ class StoreViewModel(
     customerCart
       .map { list -> list.sumOf { it.cartItem.quantity } }
       .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-  private val _uiMessage = MutableStateFlow<String?>(null)
-  val uiMessage: StateFlow<String?> = _uiMessage.asStateFlow()
-
-  private val _isBusy = MutableStateFlow(false)
-  val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
 
   fun clearMessage() {
     _uiMessage.value = null
